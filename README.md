@@ -6,7 +6,7 @@
   <a href="https://github.com/JImmyB0nes/KeePass-DarkMode/releases/latest"><img src="https://img.shields.io/github/v/release/JImmyB0nes/KeePass-DarkMode?style=for-the-badge&color=brightgreen" alt="Version"></a>
   <a href="https://github.com/JImmyB0nes/KeePass-DarkMode/releases/latest/download/KeePassDarkMode.plgx"><img src="https://img.shields.io/github/downloads/JImmyB0nes/KeePass-DarkMode/total?label=release%20downloads&labelColor=555&color=%2384b91e&style=for-the-badge" alt="release downloads"></a>
   <a href="https://git.jimmybones.de/jimmybones/KeePass-DarkMode"><img src="https://img.shields.io/badge/mirror-forgejo-blue?style=for-the-badge&logo=forgejo" alt="Forgejo mirror"></a>
-  <img src="https://komarev.com/ghpvc/?username=JImmyB0nes&repo=KeePass-DarkMode&label=README%20views&color=007ec6&style=flat" alt="README views">
+  <img src="https://komarev.com/ghpvc/?username=JImmyB0nes&repo=KeePass-DarkMode&label=README%20views&color=007ec6&style=for-the-badge" alt="README views">
 </p>
 
 <p align="center">

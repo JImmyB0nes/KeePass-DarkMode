@@ -198,6 +198,18 @@ namespace KeePassDarkMode.Options
 			themeTemplateComboBox.SelectedItem = selectedTemplate
 				?? templates.FirstOrDefault(x => x.Path == TemplateReader.DefaultTemplatePath)
 				?? templates.FirstOrDefault();
+
+			// The selected template can still be a saved theme whose file was removed
+			// (dedup dropped it from the list). Fall back to the default theme so the
+			// dropdown never sits on a ghost entry.
+			if (themeTemplateComboBox.SelectedItem == null
+				&& !string.IsNullOrEmpty(_options.Template)
+				&& templates.All(t => t.Path != _options.Template))
+			{
+				themeTemplateComboBox.SelectedItem =
+					templates.FirstOrDefault(x => x.Path == TemplateReader.DefaultTemplatePath)
+					?? templates.FirstOrDefault();
+			}
 		}
 
 		private void SaveOptions()

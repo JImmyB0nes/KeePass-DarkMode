@@ -6,5 +6,5 @@ if (Test-Path C:\build\KeePassDarkMode.plgx.txt) {
   "=== INFO FILE ==="
   Get-Content C:\build\KeePassDarkMode.plgx.txt | Select-Object -First 40
 } else {
-  "info file nicht erzeugt"
+  "info file not created"
 }

@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using KeePass;
 using KeePass.App;
 using KeePassDarkMode.Theme;
@@ -12,6 +11,18 @@ namespace KeePassDarkMode
 	{
 		public const string DefaultTemplatePath = "KeePassDarkMode.Resources.DarkTheme.ini";
 
+		// Theme resources embedded in the assembly. Kept as an explicit list so the
+		// options list does not depend on MSBuild's resource naming (which can
+		// change between builds or toolsets).
+		private static readonly string[] EmbeddedTemplateResources =
+		{
+			"KeePassDarkMode.Resources.DarkTheme.ini",
+			"KeePassDarkMode.Resources.DarkThemeWin11.ini",
+			"KeePassDarkMode.Resources.DarkThemeDracula.ini",
+			"KeePassDarkMode.Resources.DarkThemeColorblind.ini",
+			"KeePassDarkMode.Resources.DarkThemeHighContrast.ini"
+		};
+
 		internal static IniFile GetDefaultTemplate()
 		{
 			return GetFromResources(DefaultTemplatePath);
@@ -20,10 +31,12 @@ namespace KeePassDarkMode
 		internal static List<TemplateFile> GetTemplatesFromResources()
 		{
 			var result = new List<TemplateFile>();
-			var resourceNames = typeof(TemplateReader).Assembly.GetManifestResourceNames();
-			foreach (var resourceName in resourceNames.Where(x => x.EndsWith(".ini")))
+			foreach (var resourceName in EmbeddedTemplateResources)
 			{
 				var resourceStream = typeof(TemplateReader).Assembly.GetManifestResourceStream(resourceName);
+				if (resourceStream == null)
+					continue;
+
 				using (var sr = new StreamReader(resourceStream))
 				{
 					var templateName = GetTemplateName(sr);
@@ -71,6 +84,18 @@ namespace KeePassDarkMode
 				return result;
 			}
 
+			// A .ini shipped next to the plgx (or duplicated by an update) must not
+			// appear twice in the options list: skip files whose theme name matches
+			// an embedded theme, and drop duplicate file entries by name.
+			var embeddedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (var resourceName in EmbeddedTemplateResources)
+			{
+				var embeddedName = GetEmbeddedTemplateName(resourceName);
+				if (embeddedName != null)
+					embeddedNames.Add(embeddedName);
+			}
+
+			var addedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			foreach (var file in files)
 			{
 				// One locked or unreadable .ini (e.g. another plugin's config)
@@ -81,6 +106,12 @@ namespace KeePassDarkMode
 					{
 						var templateName = GetTemplateName(sr);
 						if (templateName == null)
+							continue;
+
+						if (embeddedNames.Contains(templateName))
+							continue;
+
+						if (!addedNames.Add(templateName))
 							continue;
 
 						var template = new TemplateFile();
@@ -96,6 +127,23 @@ namespace KeePassDarkMode
 			}
 
 			return result;
+		}
+
+		private static string GetEmbeddedTemplateName(string resourceName)
+		{
+			try
+			{
+				var resourceStream = typeof(TemplateReader).Assembly.GetManifestResourceStream(resourceName);
+				if (resourceStream == null)
+					return null;
+
+				using (var sr = new StreamReader(resourceStream))
+					return GetTemplateName(sr);
+			}
+			catch (Exception)
+			{
+				return null;
+			}
 		}
 
 		public static string GetTemplatesDir()

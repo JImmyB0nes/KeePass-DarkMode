@@ -1,6 +1,10 @@
 :::KeePass-DarkMode update information
-KeePass-DarkMode:1.8.14.0
+KeePass-DarkMode:1.8.15.0
 :::
+- Fix: Theme list no longer shows bundled themes twice (embedded copies and files next to the plgx)
+- Fix: Theme enumeration no longer depends on MSBuild resource naming; explicit embedded theme list
+- Fix: Options dropdown falls back to the default theme if the saved theme file is gone
+- Fix: Build script info message in English
 - Fix: Color editor no longer corrupts the palette (cause of theme reload after editing in the editor)
 - Fix: Handler stacking on the parent of ListViews fixed
 - Fix: Color-reset catchers added for plain text boxes (missing since 1.8.11)

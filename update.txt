@@ -1,5 +1,5 @@
 :::KeePass-DarkMode update information
-KeePass-DarkMode:1.8.15.0
+KeePass-DarkMode:1.8.16.0
 :::
 - Fix: "Use Windows accent color" had no effect; accent changes in Windows are now followed live
 - Fix: Options page did not fit the dialog - hot key field was invisible, "Theme folder" was covered

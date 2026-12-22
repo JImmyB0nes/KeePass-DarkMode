@@ -13,6 +13,9 @@ namespace KeePassDarkMode.Theme
 		public BorderStyle BorderStyle { get; set; }
 		public Color OddRowColor { get; set; }
 		public Color EvenRowColor { get; set; }
+		// Optional - empty falls back to the TreeView selection colors.
+		public Color SelectionBackColor { get; set; }
+		public Color SelectionForeColor { get; set; }
 		public Color ColumnBorderColor { get; set; }
 		public Color HeaderBackColor { get; set; }
 		public Color HeaderForeColor { get; set; }

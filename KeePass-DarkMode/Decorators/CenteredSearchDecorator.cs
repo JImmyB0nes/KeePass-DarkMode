@@ -19,7 +19,6 @@ namespace KeePassDarkMode.Decorators
             public Color Edge;      // chrome fill (button, seams, overlays)
             public Color Border;    // 1px outlines
             public Color Arrow;     // dropdown triangle, weekday labels
-            public Color Focus;     // focused field outline
 
             public static SearchColors From(ITheme theme)
             {
@@ -38,10 +37,8 @@ namespace KeePassDarkMode.Decorators
                     // Dark themes: slightly lighter than the field; light themes:
                     // clearly darker, so the outline stays visible on white.
                     Border = dark ? Lift(back, 14) : Lift(back, -40),
-                    Arrow = Blend(fore, back, 0.35f),
-                    Focus = theme.Button.BorderColor
+                    Arrow = Blend(fore, back, 0.35f)
                 };
-                if (c.Focus.IsEmpty) c.Focus = c.Border;
                 return c;
             }
 
@@ -128,25 +125,9 @@ namespace KeePassDarkMode.Decorators
         internal sealed class SearchBorderWindow : NativeWindow, IDisposable
         {
             private readonly Control _combo;
-            private readonly bool _field;
             private readonly SearchColors _colors;
-            // WM_NCPAINT owns both the frame and scrollbars. Suppressing it on
-            // multiline editors leaves stale pixels until focus changes.
-            private bool HasNativeScrollBars
-            {
-                get
-                {
-                    var text = _combo as TextBox;
-                    return text != null && text.Multiline && text.ScrollBars != ScrollBars.None;
-                }
-            }
             private IntPtr _backgroundBrush;
-            private CalendarBorderWindow _calendarBorder;
-            private CalendarBorderWindow _calendarHeader;
             private ComboEditEdgeWindow _comboEditEdge;
-            private ComboArrowOverlay _comboArrow;
-            [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr hwnd);
-            [DllImport("user32.dll", EntryPoint="GetWindowLongW")] private static extern int GetWindowLong(IntPtr hwnd,int index);
             [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(int color);
             [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
             [DllImport("gdi32.dll")] private static extern int SetBkColor(IntPtr dc, int color);
@@ -170,24 +151,18 @@ namespace KeePassDarkMode.Decorators
             }
             [StructLayout(LayoutKind.Sequential)] internal struct RectangleNative { public int Left, Top, Right, Bottom; }
             [DllImport("user32.dll")] internal static extern bool GetComboBoxInfo(IntPtr hwnd, ref ComboInfo info);
-            internal SearchBorderWindow(Control combo, SearchColors colors) : this(combo, false, colors) { }
-            internal SearchBorderWindow(Control combo, bool field, SearchColors colors)
+            internal SearchBorderWindow(Control combo, SearchColors colors)
             {
                 _combo = combo;
-                _field = field;
                 _colors = colors;
                 _backgroundBrush = CreateSolidBrush(_colors.EdgeBgr);
                 combo.HandleCreated += OnCreated;
                 combo.HandleDestroyed += OnDestroyed;
                 combo.GotFocus += OnFocus;
                 combo.LostFocus += OnFocus;
-                var picker = combo as DateTimePicker;
-                if (picker != null) { picker.DropDown += OnCalendarOpened; picker.CloseUp += OnCalendarClosed; }
                 IntPtr handle = combo.Handle;
                 if (Handle == IntPtr.Zero) AssignHandle(handle);
                 AttachComboEditEdge();
-                if (field && combo is ComboBox && combo.Name == "m_cmbKeyFile")
-                    _comboArrow = new ComboArrowOverlay((ComboBox)combo, _colors);
             }
             private void AttachComboEditEdge()
             {
@@ -204,35 +179,17 @@ namespace KeePassDarkMode.Decorators
             private void OnCreated(object sender, EventArgs e) { AssignHandle(_combo.Handle); AttachComboEditEdge(); }
             private void OnDestroyed(object sender, EventArgs e) { if(_comboEditEdge!=null){_comboEditEdge.Dispose();_comboEditEdge=null;} ReleaseHandle(); }
             private void OnFocus(object sender, EventArgs e) { _combo.Invalidate(); }
-            private void OnCalendarOpened(object sender, EventArgs e)
-            {
-                OnCalendarClosed(sender,e);
-                IntPtr calendar = ListViewNativeWindow.SendMessage(_combo.Handle,0x1008,IntPtr.Zero,IntPtr.Zero);
-                if (calendar != IntPtr.Zero)
-                {
-                    IntPtr popup = GetParent(calendar);
-                    // DateTimePicker hosts SysMonthCal32 in a separate popup window.
-                    if (popup == IntPtr.Zero || (GetWindowLong(popup,-16) & unchecked((int)0x80000000)) == 0) popup = calendar;
-                    _calendarBorder = new CalendarBorderWindow(popup, _colors);
-                    if (popup != calendar) _calendarHeader = new CalendarBorderWindow(calendar,true, _colors);
-                }
-            }
-            private void OnCalendarClosed(object sender, EventArgs e)
-            {
-                if (_calendarBorder != null) { _calendarBorder.Dispose(); _calendarBorder = null; }
-                if (_calendarHeader != null) { _calendarHeader.Dispose(); _calendarHeader = null; }
-            }
             protected override void WndProc(ref Message m)
             {
                 // The toolbar's flat adapter paints a light hover/focus frame.
                 // Compose native chrome and our dark chrome off screen instead of
                 // exposing that intermediate frame and covering it afterwards.
-                if (!_field && _combo is ComboBox && m.Msg == 0x000F)
+                if (_combo is ComboBox && m.Msg == 0x000F)
                 {
                     PaintSearch(ref m);
                     return;
                 }
-                if (!_field && _combo is ComboBox && (m.Msg == 0x0085 || m.Msg == 0x0014))
+                if (_combo is ComboBox && (m.Msg == 0x0085 || m.Msg == 0x0014))
                 { m.Result = new IntPtr(1); return; }
                 // The disabled edit child of a ComboBox asks its parent for colors.
                 // Returning a dark brush also covers the modal login/locked state.
@@ -243,26 +200,18 @@ namespace KeePassDarkMode.Decorators
                     m.Result = _backgroundBrush;
                     return;
                 }
-                // Do not let the native edit border flash white before our border.
-                // Caret and mouse messages can request non-client paint independently.
-                if (_field && _combo is TextBoxBase && !HasNativeScrollBars && m.Msg == 0x0085)
-                    m.Result = IntPtr.Zero;
-                else base.WndProc(ref m);
-                bool dateInteraction = _combo is DateTimePicker && (m.Msg == 0x0007 || m.Msg == 0x0008 || m.Msg == 0x0100 || m.Msg == 0x0101 || m.Msg == 0x0201 || m.Msg == 0x0202);
+                base.WndProc(ref m);
                 // Native ComboBox button redraws during mouse/focus changes without
                 // necessarily sending another WM_PAINT (notably in KeyPromptForm).
                 bool comboInteraction = _combo is ComboBox && (m.Msg == 0x0007 || m.Msg == 0x0008 || m.Msg == 0x0100 || m.Msg == 0x0101 ||
                     m.Msg == 0x0200 || m.Msg == 0x0201 || m.Msg == 0x0202 || m.Msg == 0x014F || m.Msg == 0x0111);
-                if (m.Msg != 0x000F && m.Msg != 0x0085 && !dateInteraction && !comboInteraction) return;
+                if (m.Msg != 0x000F && m.Msg != 0x0085 && !comboInteraction) return;
                 IntPtr dc = GetWindowDC(m.HWnd);
                 if (dc == IntPtr.Zero) return;
                 try
                 {
                     using (var graphics = Graphics.FromHdc(dc))
                     {
-                        var date = _combo as DateTimePicker;
-                        if (date != null)
-                            DrawDateField(graphics, date.ClientRectangle, date.Text, date.Font, date.Enabled, _colors);
                         if (_combo is ComboBox)
                         {
                             var info = new ComboInfo(); info.Size = Marshal.SizeOf(typeof(ComboInfo));
@@ -274,8 +223,7 @@ namespace KeePassDarkMode.Decorators
                                 DrawComboButton(graphics, Rectangle.FromLTRB(info.Button.Left, info.Button.Top, info.Button.Right, info.Button.Bottom), _colors);
                             }
                         }
-                        if (_field) DrawFieldBorder(graphics, _combo.Size, _combo.ContainsFocus, _colors);
-                        else DrawSearchBorder(graphics, _combo.Size, _colors);
+                        DrawSearchBorder(graphics, _combo.Size, _colors);
                     }
                 }
                 finally { ReleaseDC(m.HWnd, dc); }
@@ -316,64 +264,10 @@ namespace KeePassDarkMode.Decorators
                 _combo.HandleDestroyed -= OnDestroyed;
                 _combo.GotFocus -= OnFocus;
                 _combo.LostFocus -= OnFocus;
-                var picker = _combo as DateTimePicker;
-                if (picker != null) { picker.DropDown -= OnCalendarOpened; picker.CloseUp -= OnCalendarClosed; }
-                OnCalendarClosed(null,EventArgs.Empty);
                 if(_comboEditEdge!=null){_comboEditEdge.Dispose();_comboEditEdge=null;}
-                if(_comboArrow!=null){_comboArrow.Dispose();_comboArrow=null;}
                 if (_backgroundBrush != IntPtr.Zero) { DeleteObject(_backgroundBrush); _backgroundBrush = IntPtr.Zero; }
                 ReleaseHandle();
                 if (!_combo.IsDisposed) _combo.Invalidate(true);
-            }
-        }
-
-        private sealed class ComboArrowOverlay : Control
-        {
-            private readonly ComboBox _combo;
-            private readonly SearchColors _colors;
-            internal ComboArrowOverlay(ComboBox combo, SearchColors colors)
-            {
-                _combo=combo;
-                _colors=colors;
-                Name="KeeThemeKeyFileArrow";
-                TabStop=false;
-                AccessibleRole=AccessibleRole.PushButton;
-                AccessibleName="Open key file list";
-                SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);
-                combo.Controls.Add(this);
-                combo.SizeChanged+=Reposition;
-                combo.HandleCreated+=Reposition;
-                Reposition(null,EventArgs.Empty);
-            }
-            private void Reposition(object sender,EventArgs e)
-            {
-                var info=new SearchBorderWindow.ComboInfo();
-                info.Size=Marshal.SizeOf(typeof(SearchBorderWindow.ComboInfo));
-                int left=Math.Max(0,_combo.ClientSize.Width-SystemInformation.VerticalScrollBarWidth-5);
-                // Cover the separator as well as the native arrow surface.
-                if(SearchBorderWindow.GetComboBoxInfo(_combo.Handle,ref info))left=Math.Max(0,info.Button.Left-4);
-                Bounds=new Rectangle(left,2,Math.Max(0,_combo.ClientSize.Width-left-2),Math.Max(0,_combo.ClientSize.Height-4));
-                BringToFront();
-            }
-            protected override void OnPaintBackground(PaintEventArgs e)
-            {
-                e.Graphics.Clear(_colors.Edge);
-            }
-            protected override void OnPaint(PaintEventArgs e)
-            {
-                int x=Width/2,y=Height/2;
-                using(var brush=new SolidBrush(_combo.Enabled ? _colors.Arrow : _colors.Disabled))
-                    e.Graphics.FillPolygon(brush,new Point[]{new Point(x-3,y-1),new Point(x+3,y-1),new Point(x,y+2)});
-            }
-            protected override void OnMouseDown(MouseEventArgs e)
-            {
-                base.OnMouseDown(e);
-                if(e.Button==MouseButtons.Left && _combo.Enabled){_combo.Focus();_combo.DroppedDown=!_combo.DroppedDown;}
-            }
-            protected override void Dispose(bool disposing)
-            {
-                if(disposing){_combo.SizeChanged-=Reposition;_combo.HandleCreated-=Reposition;}
-                base.Dispose(disposing);
             }
         }
 
@@ -398,89 +292,11 @@ namespace KeePassDarkMode.Decorators
             public void Dispose(){ReleaseHandle();}
         }
 
-        private sealed class CalendarBorderWindow : NativeWindow, IDisposable
-        {
-            private readonly bool _weekdays;
-            private readonly SearchColors _colors;
-            [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left,Top,Right,Bottom; }
-            [StructLayout(LayoutKind.Sequential)] private struct HitInfo {
-                public uint Size; public int X,Y; public uint Hit;
-                public ushort Year,Month,DayOfWeek,Day,Hour,Minute,Second,Milliseconds;
-            }
-            [DllImport("user32.dll",EntryPoint="SendMessageW")] private static extern IntPtr HitTest(IntPtr hwnd,int msg,IntPtr w,ref HitInfo info);
-            [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hwnd,out Rect rect);
-            [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd,out Rect rect);
-            [DllImport("user32.dll")] private static extern IntPtr GetWindowDC(IntPtr hwnd);
-            [DllImport("user32.dll")] private static extern int ReleaseDC(IntPtr hwnd,IntPtr dc);
-            internal CalendarBorderWindow(IntPtr handle, SearchColors colors) : this(handle,false,colors) { }
-            internal CalendarBorderWindow(IntPtr handle,bool weekdays, SearchColors colors) { _weekdays=weekdays; _colors=colors; AssignHandle(handle); }
-            protected override void WndProc(ref Message m)
-            {
-                base.WndProc(ref m);
-                if (m.Msg != 0x000F && m.Msg != 0x0085) return;
-                Rect rect;
-                if (!GetWindowRect(m.HWnd,out rect)) return;
-                IntPtr dc=GetWindowDC(m.HWnd);
-                if(dc==IntPtr.Zero)return;
-                try {
-                    using(var graphics=Graphics.FromHdc(dc)) {
-                        int width=rect.Right-rect.Left,height=rect.Bottom-rect.Top;
-                        if (_weekdays) { DrawWeekdays(graphics,m.HWnd); return; }
-                        // Cover the classic raised edge, then draw one gray line.
-                        using(var pen=new Pen(_colors.Edge,3))
-                            graphics.DrawRectangle(pen,1,1,width-3,height-3);
-                        using(var pen=new Pen(_colors.Border))
-                            graphics.DrawRectangle(pen,0,0,width-1,height-1);
-                    }
-                } finally { ReleaseDC(m.HWnd,dc); }
-            }
-            private void DrawWeekdays(Graphics graphics,IntPtr hwnd)
-            {
-                Rect client;
-                if(!GetClientRect(hwnd,out client))return;
-                int top=-1,bottom=-1;
-                // Use native hit testing rather than guessing header height/DPI.
-                for(int y=0;y<client.Bottom;y++) {
-                    var hit=new HitInfo(); hit.Size=(uint)Marshal.SizeOf(typeof(HitInfo)); hit.X=client.Right/2; hit.Y=y;
-                    HitTest(hwnd,0x100E,IntPtr.Zero,ref hit);
-                    if(hit.Hit==0x20002) { if(top<0)top=y; bottom=y+1; }
-                    else if(top>=0)break;
-                }
-                if(top<0)return;
-                int first=ListViewNativeWindow.SendMessage(hwnd,0x1010,IntPtr.Zero,IntPtr.Zero).ToInt32() & 0xFFFF;
-                var names=System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
-                int left=0,index=0;
-                while(left<client.Right && index<7) {
-                    var hit=new HitInfo(); hit.Size=(uint)Marshal.SizeOf(typeof(HitInfo)); hit.X=left; hit.Y=top;
-                    HitTest(hwnd,0x100E,IntPtr.Zero,ref hit);
-                    if(hit.Hit!=0x20002){left++;continue;}
-                    int start=left;
-                    // Header cells share the hit code; their widths follow the date grid.
-                    int width=Math.Max(1,(client.Right-start)/ (7-index));
-                    var bounds=new Rectangle(start,top,width,bottom-top);
-                    using(var brush=new SolidBrush(_colors.Edge))graphics.FillRectangle(brush,bounds);
-                    TextRenderer.DrawText(graphics,names[(first+1+index)%7],SystemFonts.MenuFont,bounds,_colors.Arrow,
-                        TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding);
-                    left=start+width;index++;
-                }
-            }
-            public void Dispose() { ReleaseHandle(); }
-        }
-
         internal static void DrawSearchBorder(Graphics graphics, Size size, SearchColors colors)
         {
             if (size.Width < 2 || size.Height < 2) return;
             using (var pen = new Pen(colors.Border))
                 graphics.DrawRectangle(pen, 0, 0, size.Width - 1, size.Height - 1);
-        }
-        internal static void DrawFieldBorder(Graphics graphics, Size size, bool focused, SearchColors colors)
-        {
-            if (size.Width < 4 || size.Height < 4) return;
-            using (var pen = new Pen(focused ? colors.Focus : colors.Border))
-            {
-                graphics.DrawRectangle(pen, 0, 0, size.Width-1, size.Height-1);
-                graphics.DrawRectangle(pen, 1, 1, size.Width-3, size.Height-3);
-            }
         }
         internal static void DrawComboButton(Graphics graphics, Rectangle bounds, SearchColors colors)
         {
@@ -491,16 +307,6 @@ namespace KeePassDarkMode.Decorators
             int x = bounds.Left + bounds.Width/2, y = bounds.Top + bounds.Height/2;
             using (var brush = new SolidBrush(colors.Arrow))
                 graphics.FillPolygon(brush, new Point[] { new Point(x-3,y-1), new Point(x+3,y-1), new Point(x,y+2) });
-        }
-        internal static void DrawDateField(Graphics graphics, Rectangle bounds, string text, Font font, bool enabled, SearchColors colors)
-        {
-            using (var brush = new SolidBrush(colors.Edge)) graphics.FillRectangle(brush, bounds);
-            int buttonWidth = SystemInformation.VerticalScrollBarWidth + 4;
-            var button = new Rectangle(bounds.Right-buttonWidth, bounds.Top, buttonWidth, bounds.Height);
-            var content = new Rectangle(bounds.Left+3,bounds.Top,Math.Max(0,bounds.Width-buttonWidth-6),bounds.Height);
-            TextRenderer.DrawText(graphics,text,font,content,enabled ? colors.Fore : colors.Disabled,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-            DrawComboButton(graphics,button,colors);
         }
     }
 }

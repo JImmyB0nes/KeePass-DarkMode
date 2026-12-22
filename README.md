@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/badge/platform-Windows-blue?style=for-the-badge&logo=windows&logoColor=white" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-4.5-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET">
   <a href="https://github.com/JImmyB0nes/KeePass-DarkMode/releases/latest"><img src="https://img.shields.io/github/v/release/JImmyB0nes/KeePass-DarkMode?style=for-the-badge&color=brightgreen" alt="Version"></a>
-  <a href="https://github.com/JImmyB0nes/KeePass-DarkMode/releases/latest/download/KeePassDarkMode.plgx"><img src="https://img.shields.io/github/downloads/JImmyB0nes/KeePass-DarkMode/total?label=release%20downloads&labelColor=555&color=%2384b91e&style=for-the-badge" alt="release downloads"></a>
+  <a href="https://github.com/JImmyB0nes/KeePass-DarkMode/raw/master/KeePassDarkMode.plgx"><img src="https://img.shields.io/github/downloads/JImmyB0nes/KeePass-DarkMode/total?label=release%20downloads&labelColor=555&color=%2384b91e&style=for-the-badge" alt="release downloads"></a>
   <a href="https://git.jimmybones.de/jimmybones/KeePass-DarkMode"><img src="https://img.shields.io/badge/mirror-forgejo-blue?style=for-the-badge&logo=forgejo" alt="Forgejo mirror"></a>
   <img src="https://komarev.com/ghpvc/?username=JImmyB0nes&repo=KeePass-DarkMode&label=README%20views&color=007ec6&style=for-the-badge" alt="README views">
 </p>
@@ -31,17 +31,27 @@
 
 ## 📸 Screenshots
 
-| Main window in dark mode | Edit entry dialog |
-|---|---|
-| ![Main window](docs/images/main-window.png) | ![Edit entry](docs/images/edit-entry.png) |
+![Main window](docs/images/main-window.png)
 
-| Tools menu with dark-theme toggle | Options (KeePass-DarkMode tab) |
+| Edit entry dialog | Tools menu with dark-theme toggle |
 |---|---|
-| ![Tools menu](docs/images/tools-menu.png) | ![Options](docs/images/options-security.png) |
+| ![Edit entry](docs/images/edit-entry.png) | ![Tools menu](docs/images/tools-menu.png) |
 
-| Theme configuration with live preview |
-|---|
-| ![Theme options](docs/images/options-darkmode.png) |
+| Theme configuration with live preview | KeePass options |
+|---|---|
+| ![Theme options](docs/images/options-darkmode.png) | ![Options](docs/images/options-security.png) |
+
+### Themes
+
+| Windows 11 | Dracula |
+|---|---|
+| ![Windows 11 theme](docs/images/theme-win11.png) | ![Dracula theme](docs/images/theme-dracula.png) |
+
+| Colorblind | High Contrast |
+|---|---|
+| ![Colorblind theme](docs/images/theme-colorblind.png) | ![High contrast theme](docs/images/theme-highcontrast.png) |
+
+<sub>Version 1.8.16 with KeePass 2.62, rendered under Wine. Fonts, scroll bars and the title bar look different on Windows.</sub>
 
 ---
 
@@ -57,8 +67,8 @@ Alternatively via the menu: **Tools → Dark Theme** (the menu item shows the na
 
 ## 🚀 Installation
 
-1. Download **[KeePassDarkMode.plgx](https://github.com/JImmyB0nes/KeePass-DarkMode/releases/latest/download/KeePassDarkMode.plgx)** from the release page
-2. Copy it into the plugin folder — depending on your KeePass version:
+1. Download **[KeePassDarkMode.plgx](https://github.com/JImmyB0nes/KeePass-DarkMode/raw/master/KeePassDarkMode.plgx)** (current version, always up to date) — or pick a specific version on the [release page](https://github.com/JImmyB0nes/KeePass-DarkMode/releases)
+2. Remove any older `KeePassDarkMode*.plgx` and copy the new file into the plugin folder — depending on your KeePass version:
 
    | Version | Path |
    |---|---|
@@ -83,7 +93,9 @@ Alternatively via the menu: **Tools → Dark Theme** (the menu item shows the na
 | 🖌️ **Theme editor** | Create your own color schemes via GUI, no editing of text files required |
 | 📦 **Plgx format** | A single file installs/updates the plugin — no compiling needed |
 | 🔧 **Theme detection** | Follows the Windows color scheme — active in dark mode, inactive in light mode |
-| 🎨 **Windows accent** | Optional: uses the Windows accent color for highlights |
+| 🎨 **Windows accent** | Optional: links, menus and selections use the Windows accent color and follow it live |
+| ✏️ **Vector icons** | Toolbar and menu icons are drawn in the theme color (`ModernIcons` in the theme file) |
+| 👓 **Readable by design** | Menu and selection text switches to a readable color if the contrast is too low |
 | 🔔 **Update notice** | Shows a new version directly in the *Tools* menu |
 | 🪟 **Flicker-free** | Dialogs and text boxes are built dark before their first paint |
 | 🖥️ **Native dialogs** | Message boxes and windows get a dark title bar |
@@ -92,9 +104,9 @@ Alternatively via the menu: **Tools → Dark Theme** (the menu item shows the na
 
 ## 🎨 Custom Themes
 
-Use the built-in theme editor to create your own color schemes in no time:
+Use the built-in theme editor (**Tools → Options → KeePass-DarkMode → Open editor**) to create your own color schemes. Changing a color in the **palette** updates everything that uses it; **Preview** shows the result right away and **Save** writes an `.ini` file.
 
-Simply drop your own theme file (`.ini`) into the plugin folder — it appears automatically in the selection under **Tools → Options → KeePass-DarkMode**.
+You can also simply drop your own theme file (`.ini`) into the plugin folder — it appears automatically in the selection under **Tools → Options → KeePass-DarkMode**. An empty template with all available keys is in [`themes/KeePass-DarkMode.ini`](themes/KeePass-DarkMode.ini).
 
 Five bundled themes are included:
 
@@ -113,6 +125,10 @@ Five bundled themes are included:
 ### Clear the plugin cache
 
 After an update, a stale plugin cache can cause loading problems. Simply delete `%LOCALAPPDATA%\KeePass\PluginCache\` (for Pleasant PPS: `%LOCALAPPDATA%\PleasantKeePass\PluginCache\`) and restart KeePass.
+
+### The hot key does nothing
+
+Another plugin or KeePass itself may use the same shortcut. Choose a different one under **Tools → Options → KeePass-DarkMode → Toggle hot key**.
 
 ### Some areas stay light
 
@@ -134,10 +150,13 @@ KeePass uses classic Windows controls that can only be recolored to a limited ex
 # Build on Windows (requires .NET Framework 4.5)
 msbuild KeePass-DarkMode.sln /p:Configuration=Release
 
-# Create the plgx package
-cd build && build.cmd
+# Build and create the plgx package in one step
+cd build
+build.cmd
 ```
 
 Builds run on Windows with MSBuild (.NET Framework 4.5) — GitHub Actions are disabled; builds are produced locally or on a separate build machine.
 
 **Important when building the plgx:** KeePass takes the `BaseFileName` from `<AssemblyName>` in the `.csproj` and derives the expected plugin class `<AssemblyName>.<AssemblyName>Ext` from it. File name, assembly name and class name must match.
+
+**Release checklist:** version in `AssemblyInfo.cs`, changelog and version in `update.txt`, new `KeePassDarkMode.plgx` in the repository root (the README download points to it), then create the GitHub release.

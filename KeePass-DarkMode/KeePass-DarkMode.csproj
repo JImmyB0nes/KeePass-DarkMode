@@ -92,6 +92,10 @@
     <Compile Include="TemplateFile.cs" />
     <Compile Include="UpdateChecker.cs" />
     <Compile Include="TemplateReader.cs" />
+    <Compile Include="Decorators\DateFieldWindow.cs" />
+    <Compile Include="Decorators\FieldBorderWindow.cs" />
+    <Compile Include="Decorators\PaintOverrideWindow.cs" />
+    <Compile Include="Theme\ColorUtil.cs" />
     <Compile Include="Theme\ButtonLook.cs" />
     <Compile Include="Theme\CaptionTint.cs" />
     <Compile Include="Theme\ModernStandardIcons.cs" />

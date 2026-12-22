@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 // set of attributes. Change these attribute values to modify the information
 // associated with an assembly.
 [assembly: AssemblyTitle("KeePass-DarkMode")]
-[assembly: AssemblyDescription("Plugin für eine dunkle, augenfreundliche KeePass-Oberfläche. \n\nAktivierbar per Hotkey `STRG+T` oder über das Menü `Tools -> Dark Theme`.")]
+[assembly: AssemblyDescription("Dark, easy on the eyes theme for the KeePass user interface.\n\nToggle it with Ctrl+T or via the menu Tools -> Dark Theme.")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("JImmyBOnes")]
 [assembly: AssemblyProduct("KeePass Plugin")]
@@ -31,5 +31,5 @@ using System.Runtime.InteropServices;
 // You can specify all the values or you can default the Build and Revision Numbers
 // by using the '*' as shown below:
 // [assembly: AssemblyVersion("1.0.*")]
-[assembly: AssemblyVersion("1.8.15.0")]
-[assembly: AssemblyFileVersion("1.8.15.0")]
+[assembly: AssemblyVersion("1.8.16.0")]
+[assembly: AssemblyFileVersion("1.8.16.0")]

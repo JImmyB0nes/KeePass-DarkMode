@@ -27,7 +27,6 @@ namespace KeePassDarkMode
 
 		private ControlVisitor _controlVisitor;
 		private DarkMode _theme;
-		private IPluginHost _host;
 		private ToolStripMenuItem _menuItem;
 		private Version _pendingUpdate;
 		private DarkModeOptions _options;
@@ -42,8 +41,6 @@ namespace KeePassDarkMode
 		{
 			if (host == null)
 				return false;
-
-			_host = host;
 
 			_options = new DarkModeOptions(host);
 			_controlVisitor = new ControlVisitor(HandleControlVisit);

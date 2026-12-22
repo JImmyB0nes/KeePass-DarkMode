@@ -1,6 +1,20 @@
 :::KeePass-DarkMode update information
 KeePass-DarkMode:1.8.15.0
 :::
+- Fix: "Use Windows accent color" had no effect; accent changes in Windows are now followed live
+- Fix: Options page did not fit the dialog - hot key field was invisible, "Theme folder" was covered
+- Fix: Theme editor - palette changes had no effect, color dialog added junk palette entries, unreadable property names
+- Fix: Password quality bar and expiry date field stayed white
+- Fix: Attachment split button ignored the keyboard (Enter/Space)
+- Fix: Entry titles were cut off too early in lists with icons
+- Fix: Bitmap leak when painting list and tab icons
+- Fix: Combo boxes kept their flat style after switching the theme off
+- Fix: build.cmd never used the Visual Studio fallback and continued after errors
+- New: Text fields with a dark border and a highlighted focus border
+- New: Selected entries use the theme color; menu and selection text always has enough contrast
+- New: Vector icons in toolbar and menus (ModernIcons)
+- New: Live preview shows exactly the selected theme
+- Changed: Menu highlight, error field and button border colors of the bundled themes for better contrast
 - Fix: Theme list no longer shows bundled themes twice (embedded copies and files next to the plgx)
 - Fix: Theme enumeration no longer depends on MSBuild resource naming; explicit embedded theme list
 - Fix: Options dropdown falls back to the default theme if the saved theme file is gone

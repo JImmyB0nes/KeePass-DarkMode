@@ -1,8 +1,10 @@
 using System;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using KeePass.Util;
 using KeePassDarkMode.Options;
+using KeePassDarkMode.Theme;
 using Microsoft.Win32;
 
 namespace KeePassDarkMode
@@ -23,6 +25,7 @@ namespace KeePassDarkMode
 		private bool _initializedDarkState;
 		private Timer _watchdogTimer;
 		private bool _lastKnownDark;
+		private Color _lastKnownAccent;
 
 		public Win10ThemeMonitor(DarkModeOptions options)
 		{
@@ -36,6 +39,7 @@ namespace KeePassDarkMode
 
 			if (_options.AutoSyncWithWin10Theme)
 				SyncNow();
+			_lastKnownAccent = AccentColor.Get();
 
 			_options.AutoSyncWithWin10ThemeChanged += HandleAutoSyncWithWin10ThemeChanged;
 			SystemEvents.UserPreferenceChanged += HandleUserPreferenceChanged;
@@ -111,6 +115,13 @@ namespace KeePassDarkMode
 		// Note: on KeePass start (SyncNow) the Windows theme wins again.
 		private void SyncIfChanged()
 		{
+			var accent = AccentColor.Get();
+			if (accent != _lastKnownAccent)
+			{
+				_lastKnownAccent = accent;
+				_options.NotifyWindowsAccentChanged();
+			}
+
 			var dark = IsDarkThemeEnabled();
 			var changed = dark != _lastKnownDark || !_initializedDarkState;
 			_lastKnownDark = dark;

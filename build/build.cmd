@@ -1,47 +1,59 @@
-rem Build dll
-set msbuild_path=
-rem Check if Rider MSBuild exists
-if exist "%LOCALAPPDATA%\Programs\Rider\tools\MSBuild\Current\Bin\amd64\MSBuild.exe" (
-    echo Found Rider MSBuild
-    set msbuild_path="%LOCALAPPDATA%\Programs\Rider\tools\MSBuild\Current\Bin\amd64\MSBuild.exe"
-) else (
-    rem Try to find MSBuild via PATH
-    where msbuild.exe >nul 2>&1
-    if %errorlevel% equ 0 (
-        echo Found MSBuild in PATH
-        set msbuild_path=msbuild
-    ) else (
-        echo Loading Visual Studio Tools
-        call "C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\Common7\Tools\VsDevCmd.bat"
-        set msbuild_path=msbuild
-    )
+@echo off
+setlocal
+cd /d "%~dp0"
+
+rem --- Find MSBuild: PATH, Visual Studio (vswhere), Rider
+set "MSBUILD="
+for /f "delims=" %%i in ('where msbuild.exe 2^>nul') do if not defined MSBUILD set "MSBUILD=%%i"
+
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+if not defined MSBUILD if exist "%VSWHERE%" (
+    for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe`) do if not defined MSBUILD set "MSBUILD=%%i"
 )
 
-echo Compiling Dll
-%msbuild_path% ..\KeePass-DarkMode.sln /p:Configuration=Release /p:LangVersion=3
+set "RIDER=%LOCALAPPDATA%\Programs\Rider\tools\MSBuild\Current\Bin\amd64\MSBuild.exe"
+if not defined MSBUILD if exist "%RIDER%" set "MSBUILD=%RIDER%"
 
-rem DLL nur noch buildintern - veroeffentlicht wird ausschliesslich die .plgx
-rem (KeePass baut die DLL beim ersten Laden selbst vor Ort)
+if not defined MSBUILD (
+    echo ERROR: MSBuild not found.
+    goto :fail
+)
 
-rem Build plgx
-echo Deleting existing PlgX folder
-rmdir /s /q "PlgX"
+set "KEEPASS=%ProgramFiles%\KeePass Password Safe 2\KeePass.exe"
+if not exist "%KEEPASS%" set "KEEPASS=%ProgramFiles(x86)%\KeePass Password Safe 2\KeePass.exe"
+if not exist "%KEEPASS%" (
+    echo ERROR: KeePass.exe not found.
+    goto :fail
+)
 
-echo Creating PlgX folder
+rem The DLL is only a compile check - the .plgx is what gets published.
+echo Compiling with "%MSBUILD%"
+"%MSBUILD%" ..\KeePass-DarkMode.sln /p:Configuration=Release /p:LangVersion=3
+if errorlevel 1 goto :fail
+
+echo Creating plgx
+if exist "PlgX" rmdir /s /q "PlgX"
+if exist "PlgX.plgx" del "PlgX.plgx"
 mkdir "PlgX"
+xcopy "..\KeePass-DarkMode\*" "PlgX" /s /e /q /exclude:PlgXExclude.txt
+if errorlevel 1 goto :fail
 
-echo Copying files
-xcopy "..\KeePass-DarkMode\*" "PlgX" /s /e /exclude:PlgXExclude.txt
+start "" /wait "%KEEPASS%" --plgx-create "%cd%\PlgX" --plgx-prereq-kp:2.42 --plgx-prereq-net:4.5
+if not exist "PlgX.plgx" (
+    echo ERROR: KeePass did not create the plgx file.
+    goto :fail
+)
 
-echo Compiling PlgX
-"C:\Program Files\KeePass Password Safe 2\KeePass.exe" /plgx-create "%cd%\PlgX" --debug --plgx-prereq-kp:2.42 --plgx-prereq-net:4.5
-
-echo Releasing PlgX
-rem KeePass leitet den Plugin-Typ aus dem plgx-Dateinamen ab:
-rem '<name>.<name>Ext' -> MUSS KeePassDarkMode.plgx lauten (Namespace/Class ohne Bindestriche)
-move /y "PlgX.plgx" "KeePassDarkMode.plgx"
-
-echo Cleaning up
+rem KeePass derives the plugin class "<name>.<name>Ext" from the assembly name,
+rem so keep the name KeePassDarkMode without a hyphen.
+move /y "PlgX.plgx" "..\KeePassDarkMode.plgx" >nul
 rmdir /s /q "PlgX"
 
+echo Done: KeePassDarkMode.plgx
 pause
+exit /b 0
+
+:fail
+echo Build failed.
+pause
+exit /b 1

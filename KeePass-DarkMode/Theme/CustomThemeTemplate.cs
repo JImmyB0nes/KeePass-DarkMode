@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Drawing;
+using System.Reflection;
 using System.Windows.Forms;
 using KeePassDarkMode.Editor;
 
@@ -52,6 +53,17 @@ namespace KeePassDarkMode.Theme
 		public ScrollBarLook ScrollBar { get; private set; }
 		
 
+		private sealed class PaletteLink
+		{
+			public object Look;
+			public PropertyInfo Property;
+			public string Name;
+		}
+
+		// Look properties that were loaded from a palette name. They follow
+		// palette changes in the editor and are saved as that name again.
+		private readonly List<PaletteLink> _paletteLinks = new List<PaletteLink>();
+
 		private CustomThemeTemplate()
 		{
 			Name = "Dark Theme";
@@ -74,7 +86,13 @@ namespace KeePassDarkMode.Theme
 			ScrollBar = new ScrollBarLook();
 		}
 
-		public CustomThemeTemplate(IniFile iniFile) : this()
+		public CustomThemeTemplate(IniFile iniFile) : this(iniFile, Color.Empty)
+		{
+		}
+
+		// systemAccent: the Windows accent color, or Color.Empty for the
+		// theme's own colors.
+		public CustomThemeTemplate(IniFile iniFile, Color systemAccent) : this()
 		{
 			var themeSection = iniFile.GetSection("KeePass-DarkMode");
 			if (themeSection.ContainsKey("Name"))
@@ -85,7 +103,10 @@ namespace KeePassDarkMode.Theme
 			// Themes without an explicit "Accent" key stay untouched (see
 			// ApplyAccent) - the shipped Okabe-Ito/high-contrast palettes rely
 			// on that to keep their deliberate Link/selection colors.
+			if (!systemAccent.IsEmpty)
+				Palette.SetColor("Accent", systemAccent);
 			ApplyAccent(Palette);
+			Palette.ColorChanged += HandlePaletteColorChanged;
 
 			var otherSection = iniFile.GetSection("Other");
 			LoadLook(otherSection, Palette, Other);
@@ -136,14 +157,6 @@ namespace KeePassDarkMode.Theme
 			LoadLook(scrollBarSection, Palette, ScrollBar);		
 		}
 
-		// Applies the current Windows accent color over the palette (used when
-		// the "Follow Windows accent color" option is enabled).
-		public static void ApplySystemAccent(Palette palette)
-		{
-			palette.SetColor("Accent", AccentColor.Get());
-			ApplyAccent(palette);
-		}
-
 		// Optional [Palette] key "Accent": one color that drives the interactive
 		// highlights. Themes without it are untouched (backward compatible).
 		public static void ApplyAccent(Palette palette)
@@ -152,15 +165,34 @@ namespace KeePassDarkMode.Theme
 				return;
 
 			var accent = palette.GetColor("Accent");
-			palette.SetColor("Link", accent);
+			var text = palette.HasColor("ControlText") ? palette.GetColor("ControlText") : Color.White;
+			var back = palette.HasColor("Control") ? palette.GetColor("Control") : Color.Black;
+
+			// Very dark or very bright accents are shifted until links and
+			// selected text are readable. Menu text adapts in the renderer.
+			palette.SetColor("Link", ColorUtil.EnsureContrast(accent, back, text));
 			palette.SetColor("ToolStripHighlight", accent);
 
 			// Selection backgrounds need to keep white text readable - darken a bit.
-			palette.SetColor("TreeViewHighlight", Color.FromArgb(
-				accent.R * 3 / 4, accent.G * 3 / 4, accent.B * 3 / 4));
+			palette.SetColor("TreeViewHighlight", ColorUtil.EnsureContrast(
+				Color.FromArgb(accent.R * 3 / 4, accent.G * 3 / 4, accent.B * 3 / 4), text, back));
 		}
 
-		private static void LoadLook<T>(Dictionary<string, string> controlSection, Palette palette, T look)
+		private void HandlePaletteColorChanged(string name, Color oldColor, Color newColor)
+		{
+			foreach (var link in _paletteLinks)
+			{
+				// A property the user changed individually keeps its own color.
+				if (link.Name == name &&
+				    ((Color) link.Property.GetValue(link.Look, null)).ToArgb() == oldColor.ToArgb())
+					link.Property.SetValue(link.Look, newColor, null);
+			}
+
+			if (name == "Accent")
+				ApplyAccent(Palette);
+		}
+
+		private void LoadLook<T>(Dictionary<string, string> controlSection, Palette palette, T look)
 		{
 			var properties = look.GetType().GetProperties();
 			foreach (var property in properties)
@@ -176,7 +208,11 @@ namespace KeePassDarkMode.Theme
 					property.SetValue(look, bool.Parse(value), null);
 				
 				if (property.PropertyType == typeof(Color))
-					property.SetValue(look, palette.GetColor(controlSection[property.Name]), null);
+				{
+					property.SetValue(look, palette.GetColor(value), null);
+					if (palette.HasColor(value))
+						_paletteLinks.Add(new PaletteLink { Look = look, Property = property, Name = value });
+				}
 
 				if (property.PropertyType == typeof(FlatStyle))
 					property.SetValue(look, Enum.Parse(typeof(FlatStyle), value, true), null);
@@ -238,10 +274,20 @@ namespace KeePassDarkMode.Theme
 				var value = property.GetValue(look, null) ?? string.Empty;
 				var textValue = value.ToString();
 				if (property.PropertyType == typeof(Color))
-					textValue = GetColorTextValue((Color) value);
+					textValue = GetLinkedName(look, property, (Color) value) ?? GetColorTextValue((Color) value);
 					
 				section.Add(property.Name, textValue);
 			}
+		}
+
+		private string GetLinkedName(object look, PropertyInfo property, Color value)
+		{
+			foreach (var link in _paletteLinks)
+			{
+				if (ReferenceEquals(link.Look, look) && link.Property.Name == property.Name)
+					return Palette.GetColor(link.Name).ToArgb() == value.ToArgb() ? link.Name : null;
+			}
+			return null;
 		}
 
 		private string GetColorTextValue(Color value)

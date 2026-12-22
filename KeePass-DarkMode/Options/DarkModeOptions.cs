@@ -52,6 +52,9 @@ namespace KeePassDarkMode.Options
 			get { return _autoSyncWithWin10Theme; }
 			set
 			{
+				if (_autoSyncWithWin10Theme == value)
+					return;
+
 				_autoSyncWithWin10Theme = value;
 				_pluginHost.CustomConfig.SetBool(AutoSyncWithWin10ThemeOption, value);
 				if (AutoSyncWithWin10ThemeChanged != null)
@@ -65,6 +68,9 @@ namespace KeePassDarkMode.Options
 			get { return _accentFromWindows; }
 			set
 			{
+				if (_accentFromWindows == value)
+					return;
+
 				_accentFromWindows = value;
 				_pluginHost.CustomConfig.SetBool(AccentFromWindowsOption, value);
 				if (AccentFromWindowsChanged != null)
@@ -109,7 +115,8 @@ namespace KeePassDarkMode.Options
 			{
 				long ticks;
 				var raw = _pluginHost.CustomConfig.GetString(LastUpdateCheckOption, string.Empty);
-				return long.TryParse(raw, out ticks) && ticks > 0 ? new DateTime(ticks) : DateTime.MinValue;
+				return long.TryParse(raw, out ticks) && ticks > 0 && ticks <= DateTime.UtcNow.Ticks
+					? new DateTime(ticks) : DateTime.MinValue;
 			}
 			set { _pluginHost.CustomConfig.SetString(LastUpdateCheckOption, value.Ticks.ToString()); }
 		}
@@ -140,6 +147,15 @@ namespace KeePassDarkMode.Options
 				AccentFromWindowsOption + "=" + _accentFromWindows,
 				CheckUpdatesOption + "=" + _checkUpdates
 			});
+		}
+
+		/// <summary>
+		/// Reloads the theme after the Windows accent color itself changed.
+		/// </summary>
+		public void NotifyWindowsAccentChanged()
+		{
+			if (_accentFromWindows && AccentFromWindowsChanged != null)
+				AccentFromWindowsChanged.Invoke(true);
 		}
 
 		public event Action<bool> EnabledChanged;

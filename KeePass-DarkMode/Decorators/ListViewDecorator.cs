@@ -270,10 +270,10 @@ namespace KeePassDarkMode.Decorators
 			}
 
 			// Selected items (including multi-selection via Ctrl/Shift/Ctrl+A/
-			// rubber-band) must show the native highlight — issue #150.
+			// rubber-band) must show a highlight - issue #150.
 			if (e.Item.Selected)
 			{
-				using (var brush = new SolidBrush(SystemColors.Highlight))
+				using (var brush = new SolidBrush(GetSelectionBackColor()))
 				{
 					e.Graphics.FillRectangle(brush, e.Bounds);
 				}
@@ -303,6 +303,31 @@ namespace KeePassDarkMode.Decorators
 			}
 
 			e.DrawFocusRectangle();
+		}
+
+		// Rectangle.Inflate would take the icon width from both sides and cut
+		// the text off too early.
+		private static void ReserveLeft(ref Rectangle bounds, int width)
+		{
+			bounds.X += width;
+			bounds.Width = Math.Max(0, bounds.Width - width);
+		}
+
+		private Color GetSelectionBackColor()
+		{
+			if (!_theme.ListView.SelectionBackColor.IsEmpty)
+				return _theme.ListView.SelectionBackColor;
+			return _theme.TreeView.SelectionBackColor.IsEmpty
+				? SystemColors.Highlight
+				: _theme.TreeView.SelectionBackColor;
+		}
+
+		private Color GetSelectionForeColor(Color background)
+		{
+			var preferred = _theme.ListView.SelectionForeColor;
+			if (preferred.IsEmpty)
+				preferred = _theme.TreeView.SelectionColor;
+			return ColorUtil.ReadableText(preferred, background);
 		}
 
 		private bool IsHighlighted(Color background, Color item)
@@ -348,12 +373,6 @@ namespace KeePassDarkMode.Decorators
 			var font = e.ItemIndex == -1 ? e.Item.Font : e.SubItem.Font;
 			var color = e.ItemIndex == -1 ? e.Item.ForeColor : e.SubItem.ForeColor;
 
-			// Selected items are painted with the native highlight background
-			// (see HandleListViewDrawItem); use the matching native text color so
-			// selected text stays readable (issue #112).
-			if (e.Item.Selected)
-				color = SystemColors.HighlightText;
-
 			var textBounds = new Rectangle(bounds.Location, bounds.Size);
 
 			var listItem = e.Item.Tag as PwListItem;
@@ -362,14 +381,25 @@ namespace KeePassDarkMode.Decorators
 				color = listItem.Entry.ForegroundColor;
 			}
 
+			// Selected text must stay readable on the selection background
+			// (issue #112) - also for entries with their own text color.
+			if (e.Item.Selected)
+			{
+				var selectionBack = GetSelectionBackColor();
+				var isCustom = listItem != null && !listItem.Entry.ForegroundColor.IsEmpty;
+				if (!isCustom || ColorUtil.Contrast(color, selectionBack) < ColorUtil.MinTextContrast)
+					color = GetSelectionForeColor(selectionBack);
+			}
+
 			text = " " + text + " ";
 			if (e.ColumnIndex == 0 && e.Item.ImageIndex > -1)
 			{
-				var image = e.Item.ImageList.Images[e.Item.ImageIndex];
-				e.Item.ImageList.Draw(e.Graphics, bounds.X + 4, bounds.Y + 1, image.Width, image.Height,
+				// ImageList.Images[i] would create a new bitmap on every paint.
+				var imageSize = e.Item.ImageList.ImageSize;
+				e.Item.ImageList.Draw(e.Graphics, bounds.X + 4, bounds.Y + 1, imageSize.Width, imageSize.Height,
 					e.Item.ImageIndex);
 
-				textBounds.Inflate(-image.Width - 4 - 2, 0);
+				ReserveLeft(ref textBounds, imageSize.Width + 4 + 2);
 				text = text.Remove(0, 1);
 			}
 
@@ -379,7 +409,7 @@ namespace KeePassDarkMode.Decorators
 				var state = e.Item.Checked ? CheckBoxState.CheckedNormal : CheckBoxState.UncheckedNormal;
 				CheckBoxRenderer.DrawCheckBox(e.Graphics, new Point(e.Bounds.X + 4, e.Bounds.Y + 1), state);
 
-				textBounds.Inflate(-CheckBoxRenderer.GetGlyphSize(e.Graphics, state).Width - 4 - 2, 0);
+				ReserveLeft(ref textBounds, CheckBoxRenderer.GetGlyphSize(e.Graphics, state).Width + 4 + 2);
 				text = text.Remove(0, 1);
 			}
 

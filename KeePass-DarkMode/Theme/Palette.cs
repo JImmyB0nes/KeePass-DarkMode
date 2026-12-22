@@ -11,6 +11,9 @@ namespace KeePassDarkMode.Theme
 	{
 		private readonly Dictionary<string, Color> _colorsByName = new Dictionary<string, Color>();
 
+		// Raised with name, old and new color after an entry was changed.
+		public event Action<string, Color, Color> ColorChanged;
+
 		public Palette()
 		{
 		}
@@ -50,7 +53,11 @@ namespace KeePassDarkMode.Theme
 
 		public void SetColor(string name, Color color)
 		{
+			Color old;
+			_colorsByName.TryGetValue(name, out old);
 			_colorsByName[name] = color;
+			if (ColorChanged != null)
+				ColorChanged(name, old, color);
 		}
 
 		public static Color ParseColor(string color)
@@ -77,24 +84,26 @@ namespace KeePassDarkMode.Theme
 			throw new InvalidDataException("Unknown color '" + color + "'!");
 		}
 
-		// Called by the ColorEditor after the user edits custom colors. Must NOT
-		// clear the palette: the named entries (Window, Text, Accent, ...) are
-		// referenced by every [Look] section - dropping them would make the next
-		// theme load fail with "Unknown color 'Window'". Only the ColorN slots
-		// owned by the dialog are refreshed.
+		// Called by the ColorEditor with the 16 custom color slots of the dialog.
+		// The slots are prefilled with palette colors, so only colors that are
+		// really new are added (as ColorN). Existing names are never touched:
+		// they are referenced by the look sections.
 		public void FromBgrArray(int[] colors)
 		{
-			for (int i = 0; i < colors.Length; i++)
-			{
-				var name = "Color" + i;
-				if (colors[i] == 0)
-				{
-					_colorsByName.Remove(name);
-					continue;
-				}
+			var known = new HashSet<int>(ToBgrArray());
+			known.Add(0);
+			known.Add(0xFFFFFF); // unused slots are black or white
 
-				var colorBgr = BitConverter.GetBytes(colors[i]);
-				_colorsByName[name] = Color.FromArgb(colorBgr[2], colorBgr[1], colorBgr[0]);
+			var index = 0;
+			foreach (var bgr in colors)
+			{
+				if (!known.Add(bgr & 0xFFFFFF))
+					continue;
+
+				while (_colorsByName.ContainsKey("Color" + index))
+					index++;
+				_colorsByName["Color" + index] =
+					Color.FromArgb(bgr & 255, (bgr >> 8) & 255, (bgr >> 16) & 255);
 			}
 		}
 

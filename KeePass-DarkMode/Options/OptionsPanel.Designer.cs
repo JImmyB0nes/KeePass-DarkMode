@@ -56,51 +56,46 @@ namespace KeePassDarkMode.Options
 			this.themeGroup.Controls.Add(this.editTemplateButton);
 			this.themeGroup.Controls.Add(this.openThemeFolderButton);
 			this.themeGroup.Controls.Add(this.exportSettingsButton);
-			this.themeGroup.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
-										| System.Windows.Forms.AnchorStyles.Right)));
-			this.themeGroup.Location = new System.Drawing.Point(12, 9);
+			this.themeGroup.Location = new System.Drawing.Point(10, 8);
 			this.themeGroup.Name = "themeGroup";
-			this.themeGroup.Size = new System.Drawing.Size(432, 122);
+			this.themeGroup.Size = new System.Drawing.Size(262, 120);
 			this.themeGroup.TabIndex = 0;
 			this.themeGroup.TabStop = false;
 			this.themeGroup.Text = "Theme";
 			// 
 			// themeTemplate
 			// 
-			this.themeTemplate.Location = new System.Drawing.Point(12, 25);
+			this.themeTemplate.Location = new System.Drawing.Point(10, 25);
 			this.themeTemplate.Name = "themeTemplate";
-			this.themeTemplate.Size = new System.Drawing.Size(70, 23);
+			this.themeTemplate.Size = new System.Drawing.Size(62, 17);
 			this.themeTemplate.TabIndex = 0;
 			this.themeTemplate.Text = "Template:";
 			// 
 			// themeTemplateComboBox
 			// 
-			this.themeTemplateComboBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
-										| System.Windows.Forms.AnchorStyles.Right)));
 			this.themeTemplateComboBox.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
 			this.themeTemplateComboBox.FormattingEnabled = true;
-			this.themeTemplateComboBox.Location = new System.Drawing.Point(88, 23);
+			this.themeTemplateComboBox.Location = new System.Drawing.Point(76, 22);
 			this.themeTemplateComboBox.Name = "themeTemplateComboBox";
-			this.themeTemplateComboBox.Size = new System.Drawing.Size(331, 21);
+			this.themeTemplateComboBox.Size = new System.Drawing.Size(176, 21);
 			this.themeTemplateComboBox.TabIndex = 1;
 			this.themeTemplateComboBox.SelectedIndexChanged += new System.EventHandler(this.HandleTemplateSelectionChanged);
 			// 
 			// editTemplateButton
 			// 
-			this.editTemplateButton.Location = new System.Drawing.Point(12, 52);
+			this.editTemplateButton.Location = new System.Drawing.Point(10, 52);
 			this.editTemplateButton.Name = "editTemplateButton";
-			this.editTemplateButton.Size = new System.Drawing.Size(200, 27);
+			this.editTemplateButton.Size = new System.Drawing.Size(118, 26);
 			this.editTemplateButton.TabIndex = 2;
-			this.editTemplateButton.Text = "Open Editor";
+			this.editTemplateButton.Text = "Open editor";
 			this.editTemplateButton.UseVisualStyleBackColor = true;
 			this.editTemplateButton.Click += new System.EventHandler(this.HandleEditTemplateButtonClick);
 			// 
 			// openThemeFolderButton
 			// 
-			this.openThemeFolderButton.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-			this.openThemeFolderButton.Location = new System.Drawing.Point(219, 52);
+			this.openThemeFolderButton.Location = new System.Drawing.Point(134, 52);
 			this.openThemeFolderButton.Name = "openThemeFolderButton";
-			this.openThemeFolderButton.Size = new System.Drawing.Size(200, 27);
+			this.openThemeFolderButton.Size = new System.Drawing.Size(118, 26);
 			this.openThemeFolderButton.TabIndex = 3;
 			this.openThemeFolderButton.Text = "Theme folder";
 			this.openThemeFolderButton.UseVisualStyleBackColor = true;
@@ -108,9 +103,9 @@ namespace KeePassDarkMode.Options
 			// 
 			// exportSettingsButton
 			// 
-			this.exportSettingsButton.Location = new System.Drawing.Point(12, 85);
+			this.exportSettingsButton.Location = new System.Drawing.Point(10, 84);
 			this.exportSettingsButton.Name = "exportSettingsButton";
-			this.exportSettingsButton.Size = new System.Drawing.Size(200, 27);
+			this.exportSettingsButton.Size = new System.Drawing.Size(242, 26);
 			this.exportSettingsButton.TabIndex = 5;
 			this.exportSettingsButton.Text = "Export settings";
 			this.exportSettingsButton.UseVisualStyleBackColor = true;
@@ -123,57 +118,52 @@ namespace KeePassDarkMode.Options
 			this.behaviorGroup.Controls.Add(this.autoSyncWin10ThemeCheckBox);
 			this.behaviorGroup.Controls.Add(this.accentFromWindowsCheckBox);
 			this.behaviorGroup.Controls.Add(this.checkUpdatesCheckBox);
-			this.behaviorGroup.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
-										| System.Windows.Forms.AnchorStyles.Right)));
-			this.behaviorGroup.Location = new System.Drawing.Point(12, 141);
+			this.behaviorGroup.Location = new System.Drawing.Point(10, 136);
 			this.behaviorGroup.Name = "behaviorGroup";
-			this.behaviorGroup.Size = new System.Drawing.Size(432, 146);
+			this.behaviorGroup.Size = new System.Drawing.Size(262, 142);
 			this.behaviorGroup.TabIndex = 1;
 			this.behaviorGroup.TabStop = false;
 			this.behaviorGroup.Text = "Behavior";
 			// 
 			// hotKeyLabel
 			// 
-			this.hotKeyLabel.Location = new System.Drawing.Point(12, 26);
+			this.hotKeyLabel.Location = new System.Drawing.Point(10, 26);
 			this.hotKeyLabel.Name = "hotKeyLabel";
-			this.hotKeyLabel.Size = new System.Drawing.Size(190, 23);
+			this.hotKeyLabel.Size = new System.Drawing.Size(92, 17);
 			this.hotKeyLabel.TabIndex = 0;
 			this.hotKeyLabel.Text = "Toggle hot key:";
 			// 
 			// hotKeyTextBox
 			// 
-			this.hotKeyTextBox.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)
-										| System.Windows.Forms.AnchorStyles.Right)));
-			this.hotKeyTextBox.Location = new System.Drawing.Point(208, 28);
+			this.hotKeyTextBox.Location = new System.Drawing.Point(106, 23);
 			this.hotKeyTextBox.Name = "hotKeyTextBox";
-			this.hotKeyTextBox.Size = new System.Drawing.Size(211, 20);
+			this.hotKeyTextBox.Size = new System.Drawing.Size(146, 20);
 			this.hotKeyTextBox.TabIndex = 1;
 			// 
 			// autoSyncWin10ThemeCheckBox
 			// 
 			this.autoSyncWin10ThemeCheckBox.AutoSize = true;
-			this.autoSyncWin10ThemeCheckBox.Location = new System.Drawing.Point(15, 58);
+			this.autoSyncWin10ThemeCheckBox.Location = new System.Drawing.Point(13, 54);
 			this.autoSyncWin10ThemeCheckBox.Name = "autoSyncWin10ThemeCheckBox";
 			this.autoSyncWin10ThemeCheckBox.Size = new System.Drawing.Size(210, 24);
 			this.autoSyncWin10ThemeCheckBox.TabIndex = 2;
 			this.autoSyncWin10ThemeCheckBox.Text = "Auto-sync with Windows theme";
 			this.autoSyncWin10ThemeCheckBox.UseVisualStyleBackColor = true;
 			// 
-			// 
-			// 
 			// accentFromWindowsCheckBox
 			// 
 			this.accentFromWindowsCheckBox.AutoSize = true;
-			this.accentFromWindowsCheckBox.Location = new System.Drawing.Point(15, 88);
+			this.accentFromWindowsCheckBox.Location = new System.Drawing.Point(13, 82);
 			this.accentFromWindowsCheckBox.Name = "accentFromWindowsCheckBox";
 			this.accentFromWindowsCheckBox.TabIndex = 3;
 			this.accentFromWindowsCheckBox.Text = "Use Windows accent color";
 			this.accentFromWindowsCheckBox.UseVisualStyleBackColor = true;
+			this.accentFromWindowsCheckBox.CheckedChanged += new System.EventHandler(this.HandleTemplateSelectionChanged);
 			// 
 			// checkUpdatesCheckBox
 			// 
 			this.checkUpdatesCheckBox.AutoSize = true;
-			this.checkUpdatesCheckBox.Location = new System.Drawing.Point(15, 118);
+			this.checkUpdatesCheckBox.Location = new System.Drawing.Point(13, 110);
 			this.checkUpdatesCheckBox.Name = "checkUpdatesCheckBox";
 			this.checkUpdatesCheckBox.TabIndex = 4;
 			this.checkUpdatesCheckBox.Text = "Check for updates (GitHub)";
@@ -181,9 +171,8 @@ namespace KeePassDarkMode.Options
 			// 
 			// previewLabel
 			// 
-			this.previewLabel.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right));
 			this.previewLabel.AutoSize = true;
-			this.previewLabel.Location = new System.Drawing.Point(509, 15);
+			this.previewLabel.Location = new System.Drawing.Point(284, 8);
 			this.previewLabel.Name = "previewLabel";
 			this.previewLabel.Size = new System.Drawing.Size(74, 13);
 			this.previewLabel.TabIndex = 2;
@@ -191,20 +180,15 @@ namespace KeePassDarkMode.Options
 			// 
 			// themePreview
 			// 
-			this.themePreview.Anchor = ((System.Windows.Forms.AnchorStyles)(System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right));
-			this.themePreview.Location = new System.Drawing.Point(500, 31);
+			this.themePreview.Location = new System.Drawing.Point(284, 26);
 			this.themePreview.Name = "themePreview";
-			this.themePreview.Size = new System.Drawing.Size(255, 220);
+			this.themePreview.Size = new System.Drawing.Size(258, 252);
 			this.themePreview.TabIndex = 3;
 			// 
 			// versionLink
 			// 
 			this.versionLink.AutoSize = true;
-			// Anchored to the bottom: in shorter dialogs (the panel's design
-			// height of 360 is not always available) the label would otherwise
-			// fall off the visible area.
-			this.versionLink.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
-			this.versionLink.Location = new System.Drawing.Point(12, 335);
+			this.versionLink.Location = new System.Drawing.Point(10, 290);
 			this.versionLink.Name = "versionLink";
 			this.versionLink.Size = new System.Drawing.Size(0, 13);
 			this.versionLink.TabIndex = 4;
@@ -220,7 +204,7 @@ namespace KeePassDarkMode.Options
 			this.Controls.Add(this.themePreview);
 			this.Controls.Add(this.versionLink);
 			this.Name = "OptionsPanel";
-			this.Size = new System.Drawing.Size(767, 360);
+			this.Size = new System.Drawing.Size(554, 338);
 			this.ResumeLayout(false);
 			this.PerformLayout();
 		}

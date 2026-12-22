@@ -159,7 +159,10 @@ namespace KeePassDarkMode.Options
 			{
 				var iniFile = TemplateReader.Get(template.Path);
 				if (iniFile != null)
-					themePreview.ApplyTheme(new CustomThemeTemplate(iniFile));
+				{
+					var accent = accentFromWindowsCheckBox.Checked ? AccentColor.Get() : Color.Empty;
+					themePreview.ApplyTheme(new CustomThemeTemplate(iniFile, accent));
+				}
 			}
 			catch (Exception)
 			{

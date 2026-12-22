@@ -61,18 +61,11 @@ namespace KeePassDarkMode.Decorators
 		{
 			try
 			{
-				var privateBinding = BindingFlags.Instance | BindingFlags.NonPublic;
 				var key = typeof(Control)
 					.GetField(EventClick, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-				
-				var events = typeof(Component).GetField("events", privateBinding).GetValue(button);
-				var listEntry = typeof(EventHandlerList).GetMethod("Find", privateBinding).Invoke(events, new [] {key});
-				var handler = listEntry.GetType().GetField("handler", privateBinding).GetValue(listEntry);
-				return handler;
-			}
-			catch (ArgumentNullException)
-			{
-				return null;
+				var events = (EventHandlerList) typeof(Component)
+					.GetProperty("Events", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(button, null);
+				return events[key];
 			}
 			catch (NullReferenceException)
 			{
@@ -80,20 +73,21 @@ namespace KeePassDarkMode.Decorators
 			}
 		}
 
-		private void HandleButtonMouseClick(object sender, MouseEventArgs e)
+		// Routed through Click (not MouseClick), so Enter, Space and the
+		// access key work as well. A mouse click passes its MouseEventArgs.
+		private void HandleButtonClick(object sender, EventArgs e)
 		{
-			var rect = new Rectangle(_button.Width - 20, 0, 20, _button.Height);
-			if (rect.Contains(e.Location))
+			var mouse = e as MouseEventArgs;
+			var arrowWidth = DpiUtil.ScaleIntX(20);
+			var arrow = new Rectangle(_button.Width - arrowWidth, 0, arrowWidth, _button.Height);
+			if (mouse != null && arrow.Contains(mouse.Location))
 			{
-				_button.SplitDropDownMenu.ShowEx(_button);
-				// Kept as a safety net: re-show only if the menu is not visible.
-				if (!_button.SplitDropDownMenu.Visible)
+				if (_button.SplitDropDownMenu != null)
 					_button.SplitDropDownMenu.ShowEx(_button);
 			}
-			else
+			else if (_clickHandler != null)
 			{
-				if (_clickHandler != null)
-					_clickHandler(this, e);
+				_clickHandler(_button, e);
 			}
 		}
 
@@ -139,11 +133,11 @@ namespace KeePassDarkMode.Decorators
 			{
 				button.ImageAlign = ContentAlignment.MiddleRight;
 				button.Image = GetButtonDownArrow();
-				if (!_themedClickInstalled)
+				// Without the original handler the button must keep its own click.
+				if (!_themedClickInstalled && _clickHandler != null)
 				{
-					button.MouseClick -= HandleButtonMouseClick;
-					button.MouseClick += HandleButtonMouseClick;
 					RemoveClickEvent(_button);
+					button.Click += HandleButtonClick;
 					_themedClickInstalled = true;
 				}
 			}
@@ -153,7 +147,7 @@ namespace KeePassDarkMode.Decorators
 				button.Image = _image;
 				if (_themedClickInstalled)
 				{
-					button.MouseClick -= HandleButtonMouseClick;
+					button.Click -= HandleButtonClick;
 					if (_clickHandler != null)
 					{
 						button.Click -= _clickHandler;

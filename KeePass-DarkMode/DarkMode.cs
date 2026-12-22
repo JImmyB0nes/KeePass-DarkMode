@@ -125,12 +125,10 @@ namespace KeePassDarkMode
 
 			try
 			{
-				var themeTemplate = new CustomThemeTemplate(templateFile);
-
-				if (_options.AccentFromWindows)
-					CustomThemeTemplate.ApplySystemAccent(themeTemplate.Palette);
-
-				return new CustomTheme(themeTemplate);
+				// The accent must be known before the looks are resolved from
+				// the palette - applying it afterwards has no effect.
+				var accent = _options.AccentFromWindows ? AccentColor.Get() : Color.Empty;
+				return new CustomTheme(new CustomThemeTemplate(templateFile, accent));
 			}
 			catch (Exception)
 			{
@@ -392,10 +390,52 @@ namespace KeePassDarkMode
 			TextRenderer.DrawText(e.Graphics, checkBox.Text, checkBox.Font, clientRectangle, disabledForeColor, flags);
 		}
 
+		private readonly Dictionary<ComboBox, FlatStyle> _flatComboBoxes =
+			new Dictionary<ComboBox, FlatStyle>();
+
+		private readonly Dictionary<Control, FieldBorderWindow> _fieldBorders =
+			new Dictionary<Control, FieldBorderWindow>();
+
+		private void ApplyFieldBorder(Control control)
+		{
+			FieldBorderWindow border;
+			if (!_fieldBorders.TryGetValue(control, out border))
+			{
+				border = new FieldBorderWindow(control);
+				_fieldBorders.Add(control, border);
+				control.Disposed += (s, e) => _fieldBorders.Remove(control);
+			}
+			border.EnableTheme(_enabled, _theme);
+		}
+
+		private readonly Dictionary<DateTimePicker, DateFieldWindow> _dateFields =
+			new Dictionary<DateTimePicker, DateFieldWindow>();
+
+		private readonly Dictionary<QualityProgressBar, PaintOverrideWindow> _qualityBars =
+			new Dictionary<QualityProgressBar, PaintOverrideWindow>();
+
 		private void Apply(ComboBox comboBox)
 		{
 			if (comboBox.DropDownStyle == ComboBoxStyle.DropDownList)
-				comboBox.FlatStyle = FlatStyle.Popup;
+			{
+				if (_enabled)
+				{
+					if (!_flatComboBoxes.ContainsKey(comboBox))
+					{
+						_flatComboBoxes.Add(comboBox, comboBox.FlatStyle);
+						comboBox.Disposed += (s, e) => _flatComboBoxes.Remove(comboBox);
+					}
+					comboBox.FlatStyle = FlatStyle.Popup;
+				}
+				else
+				{
+					FlatStyle original;
+					if (_flatComboBoxes.TryGetValue(comboBox, out original))
+						comboBox.FlatStyle = original;
+				}
+
+				ApplyFieldBorder(comboBox);
+			}
 
 			comboBox.BackColorChanged -= HandleComboBoxBackColorChanged;
 			comboBox.BackColorChanged += HandleComboBoxBackColorChanged;
@@ -403,49 +443,26 @@ namespace KeePassDarkMode
 
 		private void Apply(DateTimePicker dateTimePicker)
 		{
-			dateTimePicker.BackColor = _theme.Control.BackColor;
-			dateTimePicker.ForeColor = _theme.Control.ForeColor;
+			// The field is painted by Windows in its default colors and mapped
+			// to the theme afterwards (see DateFieldWindow).
+			dateTimePicker.BackColor = Color.Empty;
+			dateTimePicker.ForeColor = Color.Empty;
 
-			// The themed display field is painted by the OS and ignores
-			// BackColor, so the value text gets overpainted dark (Paint runs
-			// after the OS painting). Only the popup calendar is colorized
-			// natively via CalendarColorizer.
-			dateTimePicker.Paint -= HandleDateTimePickerPaint;
-			dateTimePicker.Paint += HandleDateTimePickerPaint;
+			DateFieldWindow field;
+			if (!_dateFields.TryGetValue(dateTimePicker, out field))
+			{
+				field = new DateFieldWindow(dateTimePicker);
+				_dateFields.Add(dateTimePicker, field);
+				dateTimePicker.Disposed += (s, e) => _dateFields.Remove(dateTimePicker);
+			}
+			field.EnableTheme(_enabled, _theme);
+			ApplyFieldBorder(dateTimePicker);
 
 			// Month calendar popup gets our palette when it opens (see CalendarColorizer).
 			dateTimePicker.DropDown -= HandleDateTimePickerDropDown;
 			dateTimePicker.DropDown += HandleDateTimePickerDropDown;
 			dateTimePicker.CloseUp -= HandleDateTimePickerCloseUp;
 			dateTimePicker.CloseUp += HandleDateTimePickerCloseUp;
-		}
-
-		private void HandleDateTimePickerPaint(object sender, PaintEventArgs e)
-		{
-			if (!_enabled)
-				return;
-
-			var picker = (DateTimePicker) sender;
-			var rect = picker.ClientRectangle;
-
-			// Keep the leading check box and the trailing OS-drawn calendar/
-			// drop-down buttons intact - only the value text area is repainted.
-			var leftInset = picker.ShowCheckBox ? DpiUtil.ScaleIntX(16) : 0;
-			var rightInset = DpiUtil.ScaleIntX(36);
-			var field = Rectangle.FromLTRB(rect.X + leftInset, rect.Y,
-				Math.Max(rect.X + leftInset + 1, rect.Right - rightInset), rect.Bottom);
-
-			using (var background = new SolidBrush(_theme.Control.BackColor))
-				e.Graphics.FillRectangle(background, field);
-
-			var textColor = picker.Enabled
-				? _theme.Control.ForeColor
-				: Color.FromArgb(150, _theme.Control.ForeColor);
-
-			var textRect = new Rectangle(field.X + DpiUtil.ScaleIntX(3), field.Y,
-				field.Width - DpiUtil.ScaleIntX(6), field.Height);
-			TextRenderer.DrawText(e.Graphics, picker.Text, picker.Font, textRect,
-				textColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
 		}
 
 		private void HandleDateTimePickerDropDown(object sender, EventArgs e)
@@ -482,10 +499,15 @@ namespace KeePassDarkMode
 
 		private void Apply(QualityProgressBar qualityProgressBar)
 		{
-			// Paint runs after the control's own Visual-Styles painting, so the
-			// overpaint below wins: dark track, gradient fill, light text.
-			qualityProgressBar.Paint -= HandleQualityBarPaint;
-			qualityProgressBar.Paint += HandleQualityBarPaint;
+			PaintOverrideWindow painter;
+			if (!_qualityBars.TryGetValue(qualityProgressBar, out painter))
+			{
+				painter = new PaintOverrideWindow(qualityProgressBar,
+					g => PaintQualityBar(qualityProgressBar, g));
+				_qualityBars.Add(qualityProgressBar, painter);
+				qualityProgressBar.Disposed += (s, e) => _qualityBars.Remove(qualityProgressBar);
+			}
+			painter.Enabled = _enabled;
 			qualityProgressBar.Invalidate();
 		}
 
@@ -503,14 +525,9 @@ namespace KeePassDarkMode
 			ShieldButtonWindow.DrawShield(e.Graphics, button.ClientRectangle);
 		}
 
-		private void HandleQualityBarPaint(object sender, PaintEventArgs e)
+		private void PaintQualityBar(QualityProgressBar bar, Graphics g)
 		{
-			if (!_enabled)
-				return;
-
-			var bar = (QualityProgressBar) sender;
 			var rect = bar.ClientRectangle;
-			var g = e.Graphics;
 
 			using (var background = new SolidBrush(_theme.Control.BackColor))
 				g.FillRectangle(background, rect);
@@ -531,11 +548,21 @@ namespace KeePassDarkMode
 				}
 			}
 
-			if (!string.IsNullOrEmpty(bar.Text))
+			using (var pen = new Pen(ColorUtil.FieldBorder(_theme)))
+				g.DrawRectangle(pen, rect.X, rect.Y, rect.Width - 1, rect.Height - 1);
+
+			if (!string.IsNullOrEmpty(bar.ProgressText))
 			{
-				TextRenderer.DrawText(g, bar.Text, bar.Font, rect,
-					_theme.Control.ForeColor,
-					TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+				// The text can sit on the bright part of the bar - a chip in the
+				// background color keeps it readable at every value.
+				const TextFormatFlags flags =
+					TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter;
+				var size = TextRenderer.MeasureText(g, bar.ProgressText, bar.Font);
+				var chip = new Rectangle(rect.X + (rect.Width - size.Width) / 2, rect.Y + 1,
+					size.Width, rect.Height - 2);
+				using (var background = new SolidBrush(_theme.Control.BackColor))
+					g.FillRectangle(background, chip);
+				TextRenderer.DrawText(g, bar.ProgressText, bar.Font, rect, _theme.Control.ForeColor, flags);
 			}
 		}
 
@@ -703,6 +730,7 @@ namespace KeePassDarkMode
 			}
 
 			subclass.EnableTheme(_enabled, _theme);
+			ApplyFieldBorder(textBox);
 		}
 
 		private void HandlePlainTextBoxBackColorChanged(object sender, EventArgs e)
@@ -710,13 +738,16 @@ namespace KeePassDarkMode
 			if (!_enabled)
 				return;
 
-			var textBox = (TextBox) sender;
+			var textBox = (Control) sender;
 			if (IsLightReset(textBox.BackColor))
 				textBox.BackColor = _theme.Control.BackColor;
 		}
 
 		private void Apply(SecureTextBoxEx secureTextBoxEx)
 		{
+			secureTextBoxEx.BackColor = _theme.SecureTextBox.BackColor;
+			secureTextBoxEx.ForeColor = _theme.SecureTextBox.ForeColor;
+
 			secureTextBoxEx.BackColorChanged -= HandleSecureTextBoxExOnBackColorChanged;
 			secureTextBoxEx.BackColorChanged += HandleSecureTextBoxExOnBackColorChanged;
 		}
@@ -807,10 +838,7 @@ namespace KeePassDarkMode
 					// Context menus (e.g. the tray icon's m_ctxTray) live in the
 					// components container and are Components, not Controls - they
 					// would be missed otherwise and stay light (tray menu issue).
-					return components.Components
-						.OfType<Control>()
-						.Concat(components.Components.OfType<ToolStrip>()
-							.Cast<Control>());
+					return components.Components.OfType<Control>();
 				}
 			}
 
@@ -885,6 +913,8 @@ namespace KeePassDarkMode
 
 		private void Apply(LinkLabel linkLabel)
 		{
+			linkLabel.BackColor = _theme.LinkLabel.BackColor;
+			linkLabel.ForeColor = _theme.LinkLabel.ForeColor;
 			linkLabel.LinkColor = _theme.LinkLabel.LinkColor;
 		}
 
@@ -969,6 +999,9 @@ namespace KeePassDarkMode
 			}
 
 			decorator.EnableTheme(_enabled, _theme);
+			if (!_theme.RichTextBox.BackColor.IsEmpty)
+				richTextBox.BackColor = _theme.RichTextBox.BackColor;
+			ApplyFieldBorder(richTextBox);
 		}
 
 		private void Apply(ListView listView)
@@ -998,7 +1031,32 @@ namespace KeePassDarkMode
 		private void Apply(PropertyGrid propertyGrid)
 		{
 			propertyGrid.CategoryForeColor = _theme.PropertyGrid.CategoryForeColor;
-			propertyGrid.LineColor = _theme.PropertyGrid.LineColor;
+			propertyGrid.LineColor = _theme.PropertyGrid.LineColor.IsEmpty && _enabled
+				? ColorUtil.Blend(_theme.Control.BackColor, _theme.Control.ForeColor, 0.15f)
+				: _theme.PropertyGrid.LineColor;
+
+			// Without these the property names keep the Windows text color and
+			// are unreadable on the dark background (theme editor).
+			var back = PickColor(_theme.PropertyGrid.BackColor, _theme.Control.BackColor, SystemColors.Window);
+			var fore = PickColor(_theme.PropertyGrid.ForeColor, _theme.Control.ForeColor, SystemColors.WindowText);
+			propertyGrid.ViewBackColor = back;
+			propertyGrid.ViewForeColor = fore;
+			propertyGrid.HelpBackColor = PickColor(_theme.PropertyGrid.BackColor, _theme.Control.BackColor, SystemColors.Control);
+			propertyGrid.HelpForeColor = fore;
+
+			// Expandable entries are drawn as "disabled". The property only
+			// exists in newer .NET Framework versions, hence the reflection.
+			var disabledColor = typeof(PropertyGrid).GetProperty("DisabledItemForeColor");
+			if (disabledColor != null)
+				disabledColor.SetValue(propertyGrid, _enabled
+					? ColorUtil.Blend(fore, back, 0.25f) : SystemColors.GrayText, null);
+			if (_theme.PropertyGrid.CategoryForeColor.IsEmpty)
+				propertyGrid.CategoryForeColor = PickColor(_theme.PropertyGrid.ForeColor, _theme.Control.ForeColor, SystemColors.ControlText);
+		}
+
+		private static Color PickColor(Color first, Color second, Color fallback)
+		{
+			return !first.IsEmpty ? first : !second.IsEmpty ? second : fallback;
 		}
 	}
 }

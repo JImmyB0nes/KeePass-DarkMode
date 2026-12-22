@@ -91,27 +91,20 @@ namespace KeePassDarkMode.Decorators
 				
 				var textBounds = tabBounds;
   
-				if (_tabControl.ImageList != null && tabPage.ImageIndex >= 0)
+				var images = _tabControl.ImageList;
+				var imageIndex = tabPage.ImageIndex;
+				if (images != null && imageIndex < 0 && !string.IsNullOrEmpty(tabPage.ImageKey))
+					imageIndex = images.Images.IndexOfKey(tabPage.ImageKey);
+
+				if (images != null && imageIndex >= 0 && imageIndex < images.Images.Count)
 				{
-					var image = _tabControl.ImageList.Images[tabPage.ImageIndex];
-					var iconX = tabBounds.Left + 4;
-					var iconY = tabBounds.Top + (tabBounds.Height - image.Height) / 2;
-   
-					g.DrawImage(image, iconX, iconY);
-   
-					textBounds.X += image.Width + 8;
-					textBounds.Width -= image.Width + 8;
-				}
-				else if (_tabControl.ImageList != null && !string.IsNullOrEmpty(tabPage.ImageKey))
-				{
-					var image = _tabControl.ImageList.Images[tabPage.ImageKey];
-					var iconX = tabBounds.Left + 4;
-					var iconY = tabBounds.Top + (tabBounds.Height - image.Height) / 2;
-   
-					g.DrawImage(image, iconX, iconY);
-   
-					textBounds.X += image.Width + 8;
-					textBounds.Width -= image.Width + 8;
+					// ImageList.Images[i] would create a new bitmap on every paint.
+					var imageSize = images.ImageSize;
+					images.Draw(g, tabBounds.Left + 4,
+						tabBounds.Top + (tabBounds.Height - imageSize.Height) / 2, imageIndex);
+
+					textBounds.X += imageSize.Width + 8;
+					textBounds.Width -= imageSize.Width + 8;
 				}
 
 				TextRenderer.DrawText(
@@ -156,7 +149,8 @@ namespace KeePassDarkMode.Decorators
 					g.DrawLine(pen, frameRect.Right, frameRect.Top, frameRect.Right, frameRect.Bottom);
 					g.DrawLine(pen, frameRect.Right, frameRect.Bottom, frameRect.Left, frameRect.Bottom);
 					g.DrawLine(pen, frameRect.Left, frameRect.Bottom, frameRect.Left, frameRect.Top);
-				}}
+				}
+			}
 		}
 
 		public void EnableTheme(bool enabled, ITheme theme)

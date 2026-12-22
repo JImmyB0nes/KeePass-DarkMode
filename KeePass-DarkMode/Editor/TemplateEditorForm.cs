@@ -52,7 +52,9 @@ namespace KeePassDarkMode.Editor
 			InitializeComponent();
 
 			propertyGrid.SelectedObject = _customTheme;
-			
+			// A palette change also updates every property that uses the color.
+			propertyGrid.PropertyValueChanged += (s, e) => propertyGrid.Refresh();
+
 			Closed += HandleClosed;
 		}
 

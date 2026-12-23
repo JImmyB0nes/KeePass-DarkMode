@@ -13,6 +13,8 @@ namespace KeePassDarkMode.Decorators
         private readonly Form _form;
         private int _originalStyle;
         private bool _armed;
+        private bool _cloaked;
+        private Timer _failsafe;
 
         [DllImport("user32.dll")]
         private static extern bool RedrawWindow(IntPtr window, IntPtr rectangle, IntPtr region, uint flags);
@@ -26,6 +28,27 @@ namespace KeePassDarkMode.Decorators
         private static extern int SetWindowLong(IntPtr window, int index, int value);
         [DllImport("user32.dll")]
         private static extern bool SetLayeredWindowAttributes(IntPtr window, uint key, byte alpha, uint flags);
+
+        private const int DWMWA_CLOAK = 13;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmFlush();
+
+        // A cloaked window exists and paints normally, but is not composed on
+        // screen. Unlike the layered bit this survives style updates that
+        // KeePass triggers while the form is loading.
+        private bool SetCloak(bool cloak)
+        {
+            try
+            {
+                int value = cloak ? 1 : 0;
+                return DwmSetWindowAttribute(_form.Handle, DWMWA_CLOAK, ref value, sizeof(int)) == 0;
+            }
+            catch (DllNotFoundException) { return false; }
+            catch (EntryPointNotFoundException) { return false; }
+        }
 
         internal static bool IsNativeVisible(Form form)
         {
@@ -52,6 +75,17 @@ namespace KeePassDarkMode.Decorators
 
         private void Arm()
         {
+            _form.Shown += OnShown;
+            _cloaked = SetCloak(true);
+            if (_cloaked)
+            {
+                // Never leave a window invisible, whatever happens in Load/Shown.
+                _failsafe = new Timer { Interval = 2000 };
+                _failsafe.Tick += delegate { Restore(); };
+                _failsafe.Start();
+                return;
+            }
+
             _originalStyle = GetWindowLong(_form.Handle, -20);
 
             // No WS_EX_COMPOSITED here: the off-screen buffer starts black, so
@@ -70,23 +104,39 @@ namespace KeePassDarkMode.Decorators
                 if (!_armed)
                     SetWindowLong(_form.Handle, -20, GetWindowLong(_form.Handle, -20) & ~WS_EX_LAYERED);
             }
-            _form.Shown += OnShown;
         }
 
         private void OnShown(object sender, EventArgs e)
         {
             _form.Shown -= OnShown;
+            // Other Shown handlers still build controls (the options page of
+            // this plugin, icon lists) - reveal the window after all of them.
+            if (!_form.IsDisposed && _form.IsHandleCreated)
+                _form.BeginInvoke(new MethodInvoker(Reveal));
+        }
+
+        private void Reveal()
+        {
             try
             {
-                // INVALIDATE | ERASE | ALLCHILDREN | UPDATENOW.
-                // No timers, sleeps, fades or repeated repaint loops.
-                if (!_form.IsDisposed) RedrawWindow(_form.Handle, IntPtr.Zero, IntPtr.Zero, 0x0185);
+                // INVALIDATE | ERASE | ALLCHILDREN | UPDATENOW | FRAME.
+                if (!_form.IsDisposed && _form.IsHandleCreated)
+                {
+                    RedrawWindow(_form.Handle, IntPtr.Zero, IntPtr.Zero, 0x0585);
+                    if (_cloaked) DwmFlush();
+                }
             }
             finally { Restore(); }
         }
 
         private void Restore()
         {
+            if (_failsafe != null) { _failsafe.Dispose(); _failsafe = null; }
+            if (_cloaked)
+            {
+                _cloaked = false;
+                if (!_form.IsDisposed && !_form.Disposing && _form.IsHandleCreated) SetCloak(false);
+            }
             if (!_armed) return;
             _armed = false;
             if (!_form.IsDisposed && !_form.Disposing && _form.IsHandleCreated)

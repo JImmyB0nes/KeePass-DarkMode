@@ -1,4 +1,6 @@
-﻿using System.Drawing;
+﻿using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using KeePassDarkMode.Theme;
 
@@ -27,8 +29,56 @@ namespace KeePassDarkMode.Decorators
 			_painter = new TabControlPainter(_tabControl);
 			_painter.Paint += HandlePaint;
 
+			_tabControl.Selected += HandleSelected;
+			_tabControl.SelectedIndexChanged += HandleSelectedIndexChanged;
+
 			if (_tabControl.Parent != null)
 				_tabControl.Parent.Controls.Add(this);
+		}
+
+		private const int WM_SETREDRAW = 0x000B;
+
+		[DllImport("user32.dll")]
+		private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
+
+		[DllImport("user32.dll")]
+		private static extern bool IsWindowVisible(IntPtr window);
+
+		[DllImport("user32.dll")]
+		private static extern bool RedrawWindow(IntPtr window, IntPtr rectangle, IntPtr region, uint flags);
+
+		private bool _frozen;
+
+		// WinForms shows the new page before it hides the old one, so both are
+		// visible mixed for a moment. Hold painting until the switch is done.
+		// Order: Selected -> pages are swapped -> SelectedIndexChanged.
+		private void HandleSelected(object sender, TabControlEventArgs e)
+		{
+			if (!_enabled || _frozen || !_tabControl.IsHandleCreated || !IsWindowVisible(_tabControl.Handle))
+				return;
+
+			_frozen = true;
+			SendMessage(_tabControl.Handle, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero);
+			// Safety net in case SelectedIndexChanged is not raised.
+			_tabControl.BeginInvoke(new MethodInvoker(Thaw));
+		}
+
+		private void HandleSelectedIndexChanged(object sender, EventArgs e)
+		{
+			Thaw();
+		}
+
+		private void Thaw()
+		{
+			if (!_frozen)
+				return;
+
+			_frozen = false;
+			if (_tabControl.IsDisposed || !_tabControl.IsHandleCreated)
+				return;
+			SendMessage(_tabControl.Handle, WM_SETREDRAW, new IntPtr(1), IntPtr.Zero);
+			// INVALIDATE | ERASE | ALLCHILDREN | UPDATENOW | FRAME
+			RedrawWindow(_tabControl.Handle, IntPtr.Zero, IntPtr.Zero, 0x0585);
 		}
 
 		private void HandlePaint(object sender, PaintEventArgs e)

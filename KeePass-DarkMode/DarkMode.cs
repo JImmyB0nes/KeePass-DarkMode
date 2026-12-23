@@ -201,6 +201,10 @@ namespace KeePassDarkMode
 			var secureTextBoxEx = control as SecureTextBoxEx;
 			if (secureTextBoxEx != null) Apply(secureTextBoxEx);
 
+			var upDown = control as UpDownBase;
+			if (upDown != null)
+				Apply(upDown);
+
 			var textBoxBase = control as TextBoxBase;
 			if (textBoxBase != null && !(textBoxBase is RichTextBox))
 				Apply(textBoxBase);
@@ -393,10 +397,10 @@ namespace KeePassDarkMode
 		private readonly Dictionary<ComboBox, FlatStyle> _flatComboBoxes =
 			new Dictionary<ComboBox, FlatStyle>();
 
-		private readonly Dictionary<Control, FieldBorderWindow> _fieldBorders =
-			new Dictionary<Control, FieldBorderWindow>();
+		private readonly Dictionary<TextBoxBase, FieldBorderWindow> _fieldBorders =
+			new Dictionary<TextBoxBase, FieldBorderWindow>();
 
-		private void ApplyFieldBorder(Control control)
+		private void ApplyFieldBorder(TextBoxBase control)
 		{
 			FieldBorderWindow border;
 			if (!_fieldBorders.TryGetValue(control, out border))
@@ -408,11 +412,36 @@ namespace KeePassDarkMode
 			border.EnableTheme(_enabled, _theme);
 		}
 
-		private readonly Dictionary<DateTimePicker, DateFieldWindow> _dateFields =
-			new Dictionary<DateTimePicker, DateFieldWindow>();
+		private readonly Dictionary<Control, PaintOverrideWindow> _painters =
+			new Dictionary<Control, PaintOverrideWindow>();
 
-		private readonly Dictionary<QualityProgressBar, PaintOverrideWindow> _qualityBars =
-			new Dictionary<QualityProgressBar, PaintOverrideWindow>();
+		private void ApplyPainter(Control control, Action<Graphics> paint)
+		{
+			PaintOverrideWindow painter;
+			if (!_painters.TryGetValue(control, out painter))
+			{
+				painter = new PaintOverrideWindow(control, paint);
+				_painters.Add(control, painter);
+				control.Disposed += (s, e) => _painters.Remove(control);
+			}
+			painter.Enabled = _enabled;
+			control.Invalidate();
+		}
+
+		private void Apply(UpDownBase upDown)
+		{
+			// Controls: [0] arrow buttons, [1] text field.
+			if (upDown.Controls.Count == 0 || upDown.Controls[0] is TextBoxBase)
+				return;
+			var buttons = upDown.Controls[0];
+			ApplyPainter(buttons, g => DarkFieldPainter.PaintSpinButtons(buttons, g, _theme));
+		}
+
+		private void HandleComboBoxSelectionDrawn(object sender, EventArgs e)
+		{
+			if (_enabled)
+				((Control) sender).Invalidate();
+		}
 
 		private void Apply(ComboBox comboBox)
 		{
@@ -434,7 +463,17 @@ namespace KeePassDarkMode
 						comboBox.FlatStyle = original;
 				}
 
-				ApplyFieldBorder(comboBox);
+				ApplyPainter(comboBox, g => DarkFieldPainter.PaintComboList(comboBox, g, _theme));
+
+				// Windows draws a changed selection directly, without WM_PAINT.
+				comboBox.SelectedIndexChanged -= HandleComboBoxSelectionDrawn;
+				comboBox.SelectedIndexChanged += HandleComboBoxSelectionDrawn;
+				comboBox.DropDownClosed -= HandleComboBoxSelectionDrawn;
+				comboBox.DropDownClosed += HandleComboBoxSelectionDrawn;
+			}
+			else if (comboBox.DropDownStyle == ComboBoxStyle.DropDown && !(comboBox.Parent is ToolStrip))
+			{
+				ApplyPainter(comboBox, g => DarkFieldPainter.PaintComboFrame(comboBox, g, _theme));
 			}
 
 			comboBox.BackColorChanged -= HandleComboBoxBackColorChanged;
@@ -443,20 +482,7 @@ namespace KeePassDarkMode
 
 		private void Apply(DateTimePicker dateTimePicker)
 		{
-			// The field is painted by Windows in its default colors and mapped
-			// to the theme afterwards (see DateFieldWindow).
-			dateTimePicker.BackColor = Color.Empty;
-			dateTimePicker.ForeColor = Color.Empty;
-
-			DateFieldWindow field;
-			if (!_dateFields.TryGetValue(dateTimePicker, out field))
-			{
-				field = new DateFieldWindow(dateTimePicker);
-				_dateFields.Add(dateTimePicker, field);
-				dateTimePicker.Disposed += (s, e) => _dateFields.Remove(dateTimePicker);
-			}
-			field.EnableTheme(_enabled, _theme);
-			ApplyFieldBorder(dateTimePicker);
+			ApplyPainter(dateTimePicker, g => DarkFieldPainter.PaintDatePicker(dateTimePicker, g, _theme));
 
 			// Month calendar popup gets our palette when it opens (see CalendarColorizer).
 			dateTimePicker.DropDown -= HandleDateTimePickerDropDown;
@@ -499,15 +525,7 @@ namespace KeePassDarkMode
 
 		private void Apply(QualityProgressBar qualityProgressBar)
 		{
-			PaintOverrideWindow painter;
-			if (!_qualityBars.TryGetValue(qualityProgressBar, out painter))
-			{
-				painter = new PaintOverrideWindow(qualityProgressBar,
-					g => PaintQualityBar(qualityProgressBar, g));
-				_qualityBars.Add(qualityProgressBar, painter);
-				qualityProgressBar.Disposed += (s, e) => _qualityBars.Remove(qualityProgressBar);
-			}
-			painter.Enabled = _enabled;
+			ApplyPainter(qualityProgressBar, g => PaintQualityBar(qualityProgressBar, g));
 			qualityProgressBar.Invalidate();
 		}
 

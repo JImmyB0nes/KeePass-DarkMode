@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using KeePass.Util;
+using KeePassDarkMode.Decorators;
 using KeePassDarkMode.Options;
 using KeePassDarkMode.Theme;
 using Microsoft.Win32;
@@ -185,6 +186,13 @@ namespace KeePassDarkMode
 			{
 				if (UseImmersiveDarkMode(form.Handle, enabled))
 				{
+					// A window that is not on screen yet gets its title bar in the
+					// right color anyway. Changing FormBorderStyle here would make
+					// WinForms show it half finished: Visible is already true
+					// during Load, although Windows has not shown it yet.
+					if (!FirstFrameDecorator.IsNativeVisible(form))
+						return;
+
 					// Hack: I have found no other way to redraw title bar
 					var borderStyle = form.FormBorderStyle;
 					form.FormBorderStyle = FormBorderStyle.None;

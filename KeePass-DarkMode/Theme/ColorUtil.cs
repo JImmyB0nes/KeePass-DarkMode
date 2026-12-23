@@ -49,6 +49,11 @@ namespace KeePassDarkMode.Theme
 			return Blend(theme.Control.BackColor, theme.Control.ForeColor, 0.35f);
 		}
 
+		internal static Color Border(ITheme theme, System.Windows.Forms.Control control)
+		{
+			return control.Enabled && control.ContainsFocus ? FocusBorder(theme) : FieldBorder(theme);
+		}
+
 		internal static Color FocusBorder(ITheme theme)
 		{
 			return theme.Button.BorderColor.IsEmpty

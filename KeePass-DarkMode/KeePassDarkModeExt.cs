@@ -208,7 +208,7 @@ namespace KeePassDarkMode
 			// All dialogs: the layered/composited first-frame trick is removed
 			// again on Shown, so it is cheap enough for every KeePass form.
 			var name = form.GetType().FullName;
-			if (!name.StartsWith("KeePass.Forms."))
+			if (!name.StartsWith("KeePass.Forms.") && !name.StartsWith("KeePassDarkMode."))
 				return;
 
 			if (FirstFrameDecorator.IsNativeVisible(form))

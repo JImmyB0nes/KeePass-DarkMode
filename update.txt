@@ -1,5 +1,5 @@
 :::KeePass-DarkMode update information
-KeePass-DarkMode:1.8.16.0
+KeePass-DarkMode:1.8.17.0
 :::
 - Fix: White flicker of text fields, date fields and combo boxes when the mouse moves over them
 - Fix: New windows appeared white and half built before they turned dark
